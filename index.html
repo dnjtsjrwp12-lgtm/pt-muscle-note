@@ -101,6 +101,34 @@ textarea{min-height:70px;resize:vertical}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .banner{background:var(--teal-soft);color:var(--teal);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:14px}
+/* member tabs, charts, diet */
+.seg{display:flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:3px;overflow-x:auto}
+.seg button{flex:1;border:0;background:none;padding:7px 10px;border-radius:7px;cursor:pointer;font-weight:500;color:var(--muted);white-space:nowrap}
+.seg button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.stat small{font-size:14px;margin-left:2px;color:var(--muted)}
+.chart{margin:0;position:relative;min-width:0}
+.chart figcaption{font-size:13px;color:var(--muted);font-weight:500;margin-bottom:2px}
+.chart svg{display:block;max-width:100%;touch-action:pan-y}
+.c-grid{stroke:var(--line);stroke-width:1}
+.c-ax{fill:var(--muted);font-size:11px;font-family:var(--f-num)}
+.c-line{fill:none;stroke:var(--teal);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.c-area{fill:var(--teal);opacity:.09}
+.c-dot{fill:var(--teal);stroke:var(--surface);stroke-width:2}
+.c-val{fill:var(--ink);font-size:13px;font-weight:600;font-family:var(--f-num)}
+.c-xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.c-hl{fill:var(--surface);stroke:var(--teal);stroke-width:3}
+.c-tip{position:absolute;transform:translate(-50%,-100%);background:var(--ink);color:var(--bg);font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.meter{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.day-row{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;border:0;background:none;text-align:left;padding:4px;border-radius:6px;cursor:pointer;width:100%}
+.day-row[aria-pressed="true"]{background:var(--teal-soft)}
+.food{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.food-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:4px}
+.food-g label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);gap:2px;min-width:0}
+.food-g input{padding:6px 4px;text-align:right}
+.chip:disabled{opacity:.45;cursor:not-allowed}
 /* modal */
 #modal{position:fixed;inset:0;background:rgba(10,18,22,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;
   padding:max(24px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px))}
@@ -352,11 +380,11 @@ let toastT;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 
 /* ================= 저장소 (db 우선, 없으면 이 브라우저) ================= */
-const S={mode:'loading',members:{},sessions:{},loaded:{members:false,sessions:false}};
+const S={mode:'loading',members:{},sessions:{},body:{},meals:{},loaded:{members:false,sessions:false}};
 let DB=null;
 const LKEY='pt-muscle-note-v1';
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LKEY)||'{}');S.members=j.members||{};S.sessions=j.sessions||{}}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({members:S.members,sessions:S.sessions}))}catch(e){throw {code:'저장 공간 부족 또는 저장 차단'}}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LKEY)||'{}');S.members=j.members||{};S.sessions=j.sessions||{};S.body=j.body||{};S.meals=j.meals||{}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({members:S.members,sessions:S.sessions,body:S.body,meals:S.meals}))}catch(e){throw {code:'저장 공간 부족 또는 저장 차단'}}}
 async function initStore(){
   S.mode='local';S.loaded.members=S.loaded.sessions=true;
   let ok=true;try{localStorage.setItem(LKEY+'-t','1');localStorage.removeItem(LKEY+'-t')}catch(e){ok=false}
@@ -497,28 +525,40 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 
 /* ---------- 회원 상세 ---------- */
-function openMember(id){
+let MTAB='info';
+function openMember(id,tab){
   const m=S.members[id];if(!m)return;
+  if(tab)MTAB=tab;
   const st=stats(m);
   const pats=(m.painPatterns||[]).map(p=>PBYID[p]).filter(Boolean);
   const pct=st.total?Math.min(100,st.used/st.total*100):0;
-  openModal(`<div class="sheet-h"><div class="avatar">${esc((m.name||'?').replace(/^\(예시\)\s*/,'').slice(0,1))}</div><div><h2>${esc(m.name)}</h2><div class="small muted">${esc([m.gender,m.birth?m.birth.slice(0,4)+'년생':''].filter(Boolean).join(' · '))}</div></div><div class="spacer"></div><button class="btn ghost" data-act="closeModal" aria-label="닫기">닫기</button></div>
-  <div class="stack">
-    <div class="row"><button class="btn primary sm" data-act="newSession" data-v="${esc(id)}">+ 수업일지</button>
-      <button class="btn sm" data-act="anatMember" data-v="${esc(id)}">3D 누적 근육 보기</button>
-      ${pats.length?`<button class="btn sm" data-act="anatPattern" data-v="${esc(pats[0].id)}">3D 통증 패턴 보기</button>`:''}
-      <div class="spacer"></div><button class="btn sm" data-act="editMember" data-v="${esc(id)}">정보 수정</button></div>
+  const tabs=[['info','기본 정보'],['body','체중'],['diet','식단'],['sessions','수업 '+st.used]];
+  let body='';
+  if(MTAB==='body')body=bodyTab(m);
+  else if(MTAB==='diet')body=dietTab(m);
+  else if(MTAB==='sessions')body=`<div class="list">${st.ss.map(sessionItem).join('')||'<div class="empty small">아직 수업 기록이 없어요</div>'}</div>`;
+  else body=`<div class="stack">
     ${st.total?`<div><div class="row small"><span>PT 진행</span><div class="spacer"></div><span class="num">${st.used} / ${st.total}회</span>${remainPill(st)}</div><div class="bar" style="margin-top:6px"><i style="width:${pct}%"></i></div></div>`:''}
     <dl class="kv">
       <dt>연락처</dt><dd>${esc(m.phone||'—')}</dd>
       <dt>목표</dt><dd>${esc(m.goal||'—')}</dd>
       <dt>등록일</dt><dd>${esc(m.startDate||'—')}</dd>
+      <dt>최근 체중</dt><dd>${latestWeight(id)!=null?f1(latestWeight(id))+'kg':'—'}</dd>
       <dt>통증·자세</dt><dd>${pats.length?`<div class="chips">${pats.map(p=>`<button class="chip" data-act="anatPattern" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:'—'}</dd>
       <dt>메모</dt><dd style="white-space:pre-wrap">${esc(m.memo||'—')}</dd>
     </dl>
-    <div><h3>수업 기록 <span class="muted num">${st.used}</span></h3><div class="list">${st.ss.map(sessionItem).join('')||'<div class="empty small">아직 수업 기록이 없어요</div>'}</div></div>
-    <div class="row" id="del-zone"><button class="btn danger sm" data-act="askDelMember" data-v="${esc(id)}">회원 삭제</button></div>
+    <div class="row"><button class="btn sm" data-act="editMember" data-v="${esc(id)}">정보 수정</button><div class="spacer"></div><span id="del-zone"><button class="btn danger sm" data-act="askDelMember" data-v="${esc(id)}">회원 삭제</button></span></div>
+  </div>`;
+  openModal(`<div class="sheet-h"><div class="avatar">${esc((m.name||'?').replace(/^\(예시\)\s*/,'').slice(0,1))}</div><div><h2>${esc(m.name)}</h2><div class="small muted">${esc([m.gender,m.birth?m.birth.slice(0,4)+'년생':''].filter(Boolean).join(' · '))}</div></div><div class="spacer"></div><button class="btn ghost" data-act="closeModal" aria-label="닫기">닫기</button></div>
+  <div class="stack">
+    <div class="row"><button class="btn primary sm" data-act="newSession" data-v="${esc(id)}">+ 수업일지</button>
+      <button class="btn sm" data-act="anatMember" data-v="${esc(id)}">3D 누적 근육</button>
+      ${pats.length?`<button class="btn sm" data-act="anatPattern" data-v="${esc(pats[0].id)}">3D 통증 패턴</button>`:''}</div>
+    <div class="seg" role="tablist">${tabs.map(([k,t])=>`<button role="tab" data-act="mtab" data-v="${esc(id)}|${k}" aria-selected="${MTAB===k}">${t}</button>`).join('')}</div>
+    ${body}
   </div>`);
+  bindCharts($('#sheet'));
+  const dd=$('#diet-date');if(dd)dd.onchange=()=>{if(dd.value){DIET_DATE=dd.value;openMember(id,'diet')}};
 }
 function memberForm(id){
   const m=id?S.members[id]:{name:'',phone:'',gender:'',birth:'',goal:'',startDate:today(),totalSessions:20,painPatterns:[],memo:''};
@@ -542,7 +582,7 @@ function memberForm(id){
   $('#member-form').onsubmit=async e=>{
     e.preventDefault();
     const nid=id||uid('m');
-    const obj={name:$('#f-name').value.trim(),phone:$('#f-phone').value.trim(),gender:$('#f-gender').value,birth:$('#f-birth').value,startDate:$('#f-start').value,
+    const obj={...(id?m:{}),name:$('#f-name').value.trim(),phone:$('#f-phone').value.trim(),gender:$('#f-gender').value,birth:$('#f-birth').value,startDate:$('#f-start').value,
       totalSessions:Number($('#f-total').value)||0,goal:$('#f-goal').value.trim(),memo:$('#f-memo').value,
       painPatterns:[...document.querySelectorAll('#f-pats [aria-pressed="true"]')].map(b=>b.dataset.pat),
       createdAt:(id&&m.createdAt)||new Date().toISOString()};
@@ -557,7 +597,7 @@ function openSession(id){
   const mu=musclesOfSession(s);
   openModal(`<div class="sheet-h"><div><div class="eyebrow">${esc(fmtDate(s.date))} ${esc(s.time||'')}</div><h2>${esc(m?m.name:'삭제된 회원')} 수업일지</h2></div><div class="spacer"></div><button class="btn ghost" data-act="closeModal">닫기</button></div>
   <div class="stack">
-    <div class="row"><button class="btn sm" data-act="anatSession" data-v="${esc(id)}">3D로 자극 근육 보기</button><div class="spacer"></div><button class="btn sm" data-act="editSession" data-v="${esc(id)}">수정</button></div>
+    <div class="row"><button class="btn primary sm" data-act="summary" data-v="${esc(id)}">회원에게 보낼 요약 만들기</button><button class="btn sm" data-act="anatSession" data-v="${esc(id)}">3D로 자극 근육 보기</button><div class="spacer"></div><button class="btn sm" data-act="editSession" data-v="${esc(id)}">수정</button></div>
     <div style="overflow-x:auto"><div class="exrow exhead"><span>운동</span><span>세트</span><span>횟수</span><span>무게(kg)</span><span></span></div>
     ${(s.exercises||[]).map(x=>`<div class="exrow"><span class="n">${esc(x.name)}</span><span class="num">${esc(x.sets)}</span><span class="num">${esc(x.reps)}</span><span class="num">${esc(x.weight)}</span><span></span></div>`).join('')||'<div class="empty small">운동 기록 없음</div>'}</div>
     <dl class="kv">
@@ -850,8 +890,268 @@ function memberHeatSummary(mid){
 
 /* ================= 이벤트 ================= */
 function goAnat(patch){Object.assign(A,patch);closeModal();if(VIEW!=='anatomy')setView('anatomy');else{renderAnatPanel();applyHighlights()}}
+/* ================= 체중·체성분 ================= */
+const ACTIVITY={low:['거의 안 움직임 (사무직)',1.2],light:['가벼운 활동 (주 1~3회 운동)',1.375],mid:['보통 활동 (주 3~5회 운동)',1.55],high:['활동량 많음 (주 6~7회 운동·육체노동)',1.725]};
+const DGOAL={loss:['체지방 감량',-0.2,1.8],keep:['체중 유지',0,1.4],gain:['근육·체중 증가',0.1,1.8]};
+const num=v=>v===''||v==null||isNaN(Number(v))?null:Number(v);
+const f1=n=>(Math.round(n*10)/10).toFixed(1);
+const signed=(d,u)=>d==null?'':(d>0?'+':d<0?'−':'±')+f1(Math.abs(d))+u;
+const bodyOf=mid=>Object.values(S.body).filter(b=>b.memberId===mid).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.createdAt||'').localeCompare(b.createdAt||''));
+const seriesOf=(mid,k,upto)=>bodyOf(mid).filter(b=>num(b[k])!=null&&(!upto||b.date<=upto)).map(b=>({date:b.date,v:num(b[k])}));
+const latestWeight=mid=>{const s=seriesOf(mid,'weight');return s.length?s[s.length-1].v:null};
+function ageOf(birth){const b=new Date(birth+'T00:00:00'),n=new Date();let a=n.getFullYear()-b.getFullYear();if(n<new Date(n.getFullYear(),b.getMonth(),b.getDate()))a--;return a}
+function niceStep(raw){if(!(raw>0))return 1;const p=Math.pow(10,Math.floor(Math.log10(raw))),n=raw/p;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
+const mdTxt=d=>{const a=d.split('-');return Number(a[1])+'/'+Number(a[2])};
+
+/* 선 그래프: 데이터만 넣어 두고 실제 그리기는 컨테이너 너비를 재서 drawChart에서 */
+function lineChart(pts,unit,label){
+  if(!pts.length)return '';
+  return `<figure class="chart" data-series="${esc(JSON.stringify(pts))}" data-unit="${esc(unit)}" data-label="${esc(label)}"><figcaption>${esc(label)}</figcaption><div class="c-box"></div><div class="c-tip" hidden></div></figure>`;
+}
+function drawChart(f){
+  const pts=JSON.parse(f.dataset.series),unit=f.dataset.unit;
+  const W=Math.max(240,Math.floor(f.clientWidth)),H=180,L=40,R=62,T=14,B=26;
+  const ts=pts.map(p=>new Date(p.date+'T00:00:00').getTime());
+  let x0=Math.min(...ts),x1=Math.max(...ts);const DAY=86400000;
+  if(x1-x0<DAY*6){const c=(x0+x1)/2;x0=c-DAY*3;x1=c+DAY*3}
+  let lo=Math.min(...pts.map(p=>p.v)),hi=Math.max(...pts.map(p=>p.v));
+  const span=Math.max(hi-lo,2),mid=(lo+hi)/2;lo=mid-span*.75;hi=mid+span*.75;
+  const step=niceStep((hi-lo)/4);lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  const dec=step<1?1:0;let g='';
+  for(let v=lo;v<=hi+1e-9;v+=step){const y=Y(v).toFixed(1);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="c-grid"/><text x="${L-6}" y="${y}" class="c-ax" text-anchor="end" dominant-baseline="middle">${v.toFixed(dec)}</text>`}
+  const P=pts.map((p,i)=>({x:X(ts[i]),y:Y(p.v),d:p.date,v:p.v}));
+  const line=P.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  const base=(H-B).toFixed(1);
+  const area=P.length>1?`<path d="${line} L${P[P.length-1].x.toFixed(1)} ${base} L${P[0].x.toFixed(1)} ${base} Z" class="c-area"/>`:'';
+  const xl=[P[0]];if(P.length>2)xl.push(P[Math.floor((P.length-1)/2)]);if(P.length>1)xl.push(P[P.length-1]);
+  const xlab=xl.map(p=>`<text x="${p.x.toFixed(1)}" y="${H-6}" class="c-ax" text-anchor="middle">${mdTxt(p.d)}</text>`).join('');
+  const dots=P.map((p,i)=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${i===P.length-1?5.5:4}" class="c-dot"/>`).join('');
+  const last=P[P.length-1];
+  const lab=`<text x="${(last.x+10).toFixed(1)}" y="${last.y.toFixed(1)}" class="c-val" dominant-baseline="middle">${last.v.toFixed(1)}${esc(unit)}</text>`;
+  f.querySelector('.c-box').innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.dataset.label)} 변화 그래프, 최근 ${last.v.toFixed(1)}${esc(unit)}">${g}${area}<path d="${line}" class="c-line"/>${dots}${lab}${xlab}<line class="c-xh" y1="${T}" y2="${H-B}" x1="0" x2="0" visibility="hidden"/><circle class="c-hl" r="6" cx="0" cy="0" visibility="hidden"/></svg>`;
+  f._P=P;
+}
+function bindCharts(root){
+  root.querySelectorAll('figure.chart').forEach(f=>{
+    drawChart(f);
+    if(window.ResizeObserver){let w=f.clientWidth;new ResizeObserver(()=>{if(Math.abs(f.clientWidth-w)>4){w=f.clientWidth;drawChart(f)}}).observe(f)}
+    const tip=f.querySelector('.c-tip'),unit=f.dataset.unit;
+    const show=e=>{const svg=f.querySelector('svg');if(!svg||!f._P)return;const r=svg.getBoundingClientRect();const vx=e.clientX-r.left;
+      let b=f._P[0];f._P.forEach(p=>{if(Math.abs(p.x-vx)<Math.abs(b.x-vx))b=p});
+      const xh=svg.querySelector('.c-xh'),hl=svg.querySelector('.c-hl');
+      xh.setAttribute('x1',b.x);xh.setAttribute('x2',b.x);xh.setAttribute('visibility','visible');
+      hl.setAttribute('cx',b.x);hl.setAttribute('cy',b.y);hl.setAttribute('visibility','visible');
+      tip.textContent=`${fmtDate(b.d)} · ${b.v.toFixed(1)}${unit}`;tip.hidden=false;
+      const fr=f.getBoundingClientRect();tip.style.left=Math.min(Math.max(r.left-fr.left+b.x,70),fr.width-70)+'px';tip.style.top=(r.top-fr.top+b.y-10)+'px'};
+    const hide=()=>{const svg=f.querySelector('svg');if(!svg)return;svg.querySelector('.c-xh').setAttribute('visibility','hidden');svg.querySelector('.c-hl').setAttribute('visibility','hidden');tip.hidden=true};
+    f.addEventListener('pointermove',show);f.addEventListener('pointerdown',show);f.addEventListener('pointerleave',hide);
+  });
+}
+function bodyTab(m){
+  const recs=bodyOf(m.id);
+  if(!recs.length)return `<div class="panel empty"><h3>아직 체중 기록이 없어요</h3><p class="small">측정할 때마다 기록하면 변화 그래프가 그려져요.</p><button class="btn primary" data-act="addBody" data-v="${esc(m.id)}">+ 첫 측정 기록</button></div>`;
+  const w=seriesOf(m.id,'weight'),fat=seriesOf(m.id,'fat'),mus=seriesOf(m.id,'muscle'),waist=seriesOf(m.id,'waist');
+  const cur=w.length?w[w.length-1].v:null,first=w.length?w[0].v:null,prev=w.length>1?w[w.length-2].v:null;
+  const tile=(v,label,sub)=>`<div class="stat"><b>${v}</b><span>${label}</span>${sub?`<div class="small muted">${sub}</div>`:''}</div>`;
+  return `<div class="stack">
+    <div class="row"><div class="spacer"></div><button class="btn primary sm" data-act="addBody" data-v="${esc(m.id)}">+ 측정 기록</button></div>
+    ${cur!=null?`<div class="stats">${tile(f1(cur)+'<small>kg</small>','현재 체중',fmtDate(w[w.length-1].date))}${tile(w.length>1?signed(cur-first,'<small>kg</small>'):'—','시작 대비',w.length>1?fmtDate(w[0].date)+'부터':'')}${tile(prev!=null?signed(cur-prev,'<small>kg</small>'):'—','직전 대비','')}</div>`:''}
+    ${lineChart(w,'kg','체중 (kg)')}
+    ${lineChart(fat,'%','체지방률 (%)')}
+    ${lineChart(mus,'kg','골격근량 (kg)')}
+    ${lineChart(waist,'cm','허리둘레 (cm)')}
+    <div><h3>측정 기록</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>날짜</th><th>체중</th><th>체지방</th><th>골격근</th><th>허리</th><th></th></tr></thead><tbody>
+    ${recs.slice().reverse().map(b=>`<tr><td>${esc(b.date.slice(2).replace(/-/g,'.'))}</td><td class="num">${num(b.weight)!=null?f1(num(b.weight)):'—'}</td><td class="num">${num(b.fat)!=null?f1(num(b.fat))+'%':'—'}</td><td class="num">${num(b.muscle)!=null?f1(num(b.muscle)):'—'}</td><td class="num">${num(b.waist)!=null?f1(num(b.waist)):'—'}</td><td><button class="btn ghost sm" data-act="editBody" data-v="${esc(b.id)}">수정</button></td></tr>`).join('')}
+    </tbody></table></div></div></div>`;
+}
+function bodyForm(mid,id){
+  const b=id?S.body[id]:{memberId:mid,date:today(),weight:'',fat:'',muscle:'',waist:'',memo:''};mid=b.memberId;
+  openModal(`<form id="body-form" class="stack">
+    <div class="sheet-h"><h2>${id?'측정 기록 수정':'체중·체성분 기록'}</h2><div class="spacer"></div><button type="button" class="btn ghost" data-act="backMember" data-v="${esc(mid)}|body">닫기</button></div>
+    <div class="fgrid">
+      <label class="f">측정일<input type="date" id="b-date" value="${esc(b.date)}"></label>
+      <label class="f">체중 (kg) *<input type="number" step="0.1" min="0" inputmode="decimal" id="b-weight" value="${esc(b.weight)}" required></label>
+      <label class="f">체지방률 (%)<input type="number" step="0.1" min="0" inputmode="decimal" id="b-fat" value="${esc(b.fat)}"></label>
+      <label class="f">골격근량 (kg)<input type="number" step="0.1" min="0" inputmode="decimal" id="b-muscle" value="${esc(b.muscle)}"></label>
+      <label class="f">허리둘레 (cm)<input type="number" step="0.1" min="0" inputmode="decimal" id="b-waist" value="${esc(b.waist)}"></label>
+    </div>
+    <label class="f">메모 (측정 조건 등)<input type="text" id="b-memo" value="${esc(b.memo)}" placeholder="예: 아침 공복, 인바디"></label>
+    <div class="row">${id?`<span id="del-zone"><button type="button" class="btn danger sm" data-act="askDelBody" data-v="${esc(id)}">삭제</button></span>`:''}<div class="spacer"></div><button type="button" class="btn" data-act="backMember" data-v="${esc(mid)}|body">취소</button><button class="btn primary" type="submit">저장</button></div>
+  </form>`);
+  $('#body-form').onsubmit=async e=>{e.preventDefault();
+    const obj={memberId:mid,date:$('#b-date').value||today(),weight:num($('#b-weight').value)??'',fat:num($('#b-fat').value)??'',muscle:num($('#b-muscle').value)??'',waist:num($('#b-waist').value)??'',memo:$('#b-memo').value.trim(),createdAt:(id&&b.createdAt)||new Date().toISOString()};
+    if(obj.weight===''){toast('체중을 입력하세요');return}
+    try{await saveDoc('body',id||uid('b'),obj);toast('측정 기록을 저장했어요');openMember(mid,'body')}catch(err){toast('저장하지 못했어요: '+(err&&err.code||err))}};
+}
+
+/* ================= 식단 ================= */
+const MEALS=['아침','점심','저녁','간식'];
+/* [이름, 1회 기준, kcal, 단백질, 탄수화물, 지방] — 일반적인 대략값 */
+const FOODS=[
+ ['흰쌀밥','1공기(210g)',315,6,69,1],['현미밥','1공기(210g)',300,6,63,2],['잡곡밥','1공기(210g)',310,7,66,2],['햇반 작은공기','1개(130g)',195,4,43,0.5],
+ ['닭가슴살(삶은)','100g',165,31,0,4],['닭가슴살 소시지','1개(70g)',100,12,4,4],['닭가슴살 샐러드','1팩',250,25,15,10],
+ ['계란','1개',75,6,0.5,5],['계란 흰자','1개',17,4,0,0],['두부','1/2모(150g)',120,13,3,7],
+ ['소고기 우둔·홍두깨','100g',140,22,0,5],['소고기 등심','100g',290,19,0,23],['돼지 안심','100g',120,22,0,3],['돼지 목살','100g',250,17,0,20],['삼겹살','100g',400,15,0,37],
+ ['연어','100g',200,20,0,13],['고등어구이','1토막(100g)',200,20,0,13],['참치캔(라이트)','1캔(100g)',120,20,0,4],
+ ['고구마','1개(150g)',195,2,46,0.2],['감자','1개(150g)',115,3,26,0.1],['바나나','1개',95,1,24,0.3],['사과','1개',105,0.5,28,0.3],['블루베리','1컵(100g)',57,1,14,0.3],
+ ['오트밀','40g',150,5,27,3],['통밀식빵','1장',90,4,15,1.5],['식빵','1장',100,3,18,1.5],
+ ['그릭요거트(무가당)','100g',100,9,5,5],['요거트(가당)','1개',90,3,15,2],['우유','200ml',130,6,10,8],['두유','190ml',120,6,9,6],['프로틴 쉐이크','1스쿱',120,24,3,1.5],['단백질바','1개',200,20,20,7],
+ ['아몬드','10알',70,2.5,2.5,6],['땅콩버터','1큰술',95,4,3,8],['샐러드 채소','1접시',30,2,5,0.5],['오리엔탈 드레싱','2큰술',60,0.5,6,4],['브로콜리','100g',35,3,7,0.4],['김치','1접시(50g)',15,1,2,0.3],
+ ['김치찌개','1인분',250,15,10,16],['된장찌개','1인분',150,10,12,7],['제육볶음','1인분',450,25,20,30],['불고기','1인분',400,25,20,22],['닭볶음탕','1인분',450,35,20,25],
+ ['비빔밥','1그릇',600,18,95,15],['김밥','1줄',450,12,70,13],['라면','1봉',500,10,79,16],['짜장면','1그릇',700,18,115,20],['짬뽕','1그릇',650,25,95,18],['잔치국수','1그릇',450,15,85,4],['쌀국수','1그릇',450,22,70,8],
+ ['떡볶이','1인분',480,10,100,5],['후라이드치킨','1조각',250,15,10,16],['피자','1조각',280,12,33,11],['햄버거','1개',500,25,45,25],['편의점 도시락','1개',700,22,100,22],
+ ['아메리카노','1잔',10,0,1,0],['카페라떼','1잔',180,9,14,9],['바나나우유','1개',210,6,33,6],['맥주','500ml',210,2,17,0],['소주','1병',400,0,0,0],['과자','1봉(소)',250,3,30,13],['아이스크림','1개',200,3,25,10]
+];
+const FBYNAME=Object.fromEntries(FOODS.map(f=>[f[0],f]));
+let DIET_DATE=today();
+const mealsOf=(mid,date)=>Object.values(S.meals).filter(x=>x.memberId===mid&&(!date||x.date===date)).sort((a,b)=>MEALS.indexOf(a.meal)-MEALS.indexOf(b.meal)||(a.createdAt||'').localeCompare(b.createdAt||''));
+function totalsOf(list){const t={kcal:0,protein:0,carb:0,fat:0};list.forEach(ml=>(ml.items||[]).forEach(it=>{const q=num(it.qty)??1;['kcal','protein','carb','fat'].forEach(k=>t[k]+=(num(it[k])||0)*q)}));return t}
+function dietTargets(m){
+  const w=latestWeight(m.id),h=num(m.height),age=m.birth?ageOf(m.birth):null;
+  const need=[];if(!m.gender)need.push('성별');if(!m.birth)need.push('생년월일');if(!h)need.push('키');if(w==null)need.push('체중 기록');
+  let auto=null;
+  if(!need.length){const bmr=10*w+6.25*h-5*age+(m.gender==='남'?5:-161);const g=DGOAL[m.dietGoal||'keep'];
+    auto={kcal:Math.round(bmr*ACTIVITY[m.activity||'light'][1]*(1+g[1])/10)*10,protein:Math.round(w*g[2])}}
+  const kcal=num(m.targetKcal)||(auto&&auto.kcal)||null,protein=num(m.targetProtein)||(auto&&auto.protein)||(w?Math.round(w*1.4):null);
+  if(!kcal)return {need};
+  const fat=Math.round(kcal*.25/9),carb=Math.max(0,Math.round((kcal-(protein||0)*4-fat*9)/4));
+  return {kcal,protein,carb,fat,auto,manual:!!num(m.targetKcal),need,w,h,age};
+}
+function meter(label,val,target,unit){
+  const pct=target?Math.min(100,val/target*100):0,over=target&&val>target*1.1;
+  return `<div class="meter"><div class="row small"><span>${label}</span><div class="spacer"></div>${over?'<span class="pill warn">목표 초과</span>':''}<span class="num">${Math.round(val).toLocaleString()}${target?' / '+Math.round(target).toLocaleString():''} ${unit}</span></div><div class="bar"><i style="width:${pct}%${over?';background:var(--warn)':''}"></i></div></div>`;
+}
+function dietTab(m){
+  const t=dietTargets(m),day=mealsOf(m.id,DIET_DATE),tot=totalsOf(day);
+  const tgt=t.kcal?`${meter('칼로리',tot.kcal,t.kcal,'kcal')}${meter('단백질',tot.protein,t.protein,'g')}${meter('탄수화물',tot.carb,t.carb,'g')}${meter('지방',tot.fat,t.fat,'g')}
+      <p class="small muted" style="margin:0">${t.manual?'직접 입력한 목표예요.':`자동 계산: ${esc(m.gender)}, ${t.age}세, 키 ${t.h}cm, 체중 ${f1(t.w)}kg, ${esc(ACTIVITY[m.activity||'light'][0])}, ${esc(DGOAL[m.dietGoal||'keep'][0])} 기준. 지방 25%, 나머지 탄수화물.`}</p>`
+    :`<div class="note">하루 목표를 계산하려면 ${esc(t.need.join(', '))}이(가) 필요해요. 목표를 직접 입력해도 돼요.</div>`;
+  const days=[];for(let i=6;i>=0;i--){const d=new Date(DIET_DATE+'T00:00:00');d.setDate(d.getDate()-i);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());days.push(d.toISOString().slice(0,10))}
+  return `<div class="stack">
+    <div class="row"><button class="btn sm" data-act="dietDay" data-v="${esc(m.id)}|-1" aria-label="전날">◀</button><input type="date" id="diet-date" value="${esc(DIET_DATE)}" style="width:auto"><button class="btn sm" data-act="dietDay" data-v="${esc(m.id)}|1" aria-label="다음날">▶</button>${DIET_DATE!==today()?`<button class="btn ghost sm" data-act="dietDay" data-v="${esc(m.id)}|0">오늘</button>`:''}</div>
+    <div class="panel stack" style="gap:10px"><div class="row"><h3>하루 섭취 / 목표</h3><div class="spacer"></div><button class="btn sm" data-act="dietTarget" data-v="${esc(m.id)}">목표 설정</button></div>${tgt}</div>
+    ${MEALS.map(meal=>{const ls=day.filter(x=>x.meal===meal),mt=totalsOf(ls);
+      return `<div class="panel stack" style="gap:6px"><div class="row"><h3>${meal}</h3>${ls.length?`<span class="muted small num">${Math.round(mt.kcal).toLocaleString()} kcal · 단백질 ${Math.round(mt.protein)}g</span>`:''}<div class="spacer"></div><button class="btn sm" data-act="addMeal" data-v="${esc(m.id)}|${meal}">+ 기록</button></div>
+      ${ls.map(x=>`<button class="item" data-act="editMeal" data-v="${esc(x.id)}"><div class="main"><div class="s" style="white-space:normal">${esc((x.items||[]).map(it=>it.name+((num(it.qty)??1)!==1?' ×'+it.qty:'')).join(', ')||'음식 없음')}</div>${x.memo?`<div class="s">📝 ${esc(x.memo)}</div>`:''}${x.feedback?`<div class="s" style="color:var(--teal)">💬 ${esc(x.feedback)}</div>`:''}</div><span class="num small">${Math.round(totalsOf([x]).kcal)}kcal</span></button>`).join('')}</div>`}).join('')}
+    <div class="panel"><h3>최근 7일</h3><div class="stack" style="gap:8px;margin-top:8px">${days.map(d=>{const tt=totalsOf(mealsOf(m.id,d));return `<button class="day-row" data-act="dietGo" data-v="${esc(m.id)}|${d}" aria-pressed="${d===DIET_DATE}"><span class="small">${esc(fmtDate(d))}</span>${tt.kcal?meter('',tt.kcal,t.kcal,'kcal'):'<span class="small muted">기록 없음</span>'}</button>`}).join('')}</div></div>
+    <p class="small muted" style="margin:0">음식 칼로리는 일반적인 대략값이에요. 실제 양·조리법에 따라 다를 수 있어요.</p>
+  </div>`;
+}
+function dietTargetForm(mid){
+  const m=S.members[mid];
+  openModal(`<form id="dt-form" class="stack">
+    <div class="sheet-h"><h2>식단 목표 설정</h2><div class="spacer"></div><button type="button" class="btn ghost" data-act="backMember" data-v="${esc(mid)}|diet">닫기</button></div>
+    <p class="small muted" style="margin:0">키·활동량·목표를 넣으면 최근 체중 기록과 성별·나이로 하루 칼로리(Mifflin-St Jeor 공식)와 단백질 목표를 자동 계산해요.</p>
+    <div class="fgrid">
+      <label class="f">성별<select id="dt-gender"><option value="">선택</option>${['여','남'].map(g=>`<option ${m.gender===g?'selected':''}>${g}</option>`).join('')}</select></label>
+      <label class="f">생년월일<input type="date" id="dt-birth" value="${esc(m.birth)}"></label>
+      <label class="f">키 (cm)<input type="number" step="0.1" inputmode="decimal" id="dt-height" value="${esc(m.height)}"></label>
+      <label class="f">활동량<select id="dt-act">${Object.entries(ACTIVITY).map(([k,v])=>`<option value="${k}" ${(m.activity||'light')===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+      <label class="f">식단 목표<select id="dt-goal">${Object.entries(DGOAL).map(([k,v])=>`<option value="${k}" ${(m.dietGoal||'keep')===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
+    </div>
+    <div class="f"><span>직접 입력 (비워 두면 자동 계산)</span><div class="fgrid">
+      <label class="f">하루 칼로리 (kcal)<input type="number" id="dt-kcal" inputmode="numeric" value="${esc(m.targetKcal)}"></label>
+      <label class="f">하루 단백질 (g)<input type="number" id="dt-protein" inputmode="numeric" value="${esc(m.targetProtein)}"></label></div></div>
+    <div class="row"><div class="spacer"></div><button type="button" class="btn" data-act="backMember" data-v="${esc(mid)}|diet">취소</button><button class="btn primary" type="submit">저장</button></div>
+  </form>`);
+  $('#dt-form').onsubmit=async e=>{e.preventDefault();
+    const obj={...S.members[mid],gender:$('#dt-gender').value,birth:$('#dt-birth').value,height:num($('#dt-height').value)??'',activity:$('#dt-act').value,dietGoal:$('#dt-goal').value,targetKcal:num($('#dt-kcal').value)??'',targetProtein:num($('#dt-protein').value)??''};
+    try{await saveDoc('members',mid,obj);toast('식단 목표를 저장했어요');openMember(mid,'diet')}catch(err){toast('저장하지 못했어요: '+(err&&err.code||err))}};
+}
+let MF=null;
+function mealForm(mid,id,meal){
+  const x=id?S.meals[id]:{memberId:mid,date:DIET_DATE,meal:meal||'점심',items:[],memo:'',feedback:''};mid=x.memberId;
+  MF={items:(x.items||[]).map(it=>({...it}))};
+  openModal(`<form id="meal-form" class="stack">
+    <div class="sheet-h"><h2>${id?'식사 기록 수정':'식사 기록'}</h2><div class="spacer"></div><button type="button" class="btn ghost" data-act="backMember" data-v="${esc(mid)}|diet">닫기</button></div>
+    <div class="fgrid"><label class="f">날짜<input type="date" id="ml-date" value="${esc(x.date)}"></label></div>
+    <div class="f"><span>끼니</span><div class="segs">${MEALS.map(k=>`<label><input type="radio" name="ml-meal" value="${k}" ${x.meal===k?'checked':''}>${k}</label>`).join('')}</div></div>
+    <div class="panel stack" style="padding:12px;gap:8px">
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="ml-food" list="food-list" placeholder="음식 이름 (예: 닭가슴살, 현미밥)" style="flex:1"><button type="button" class="btn sm" id="ml-add">추가</button></div>
+      <datalist id="food-list">${FOODS.map(f=>`<option value="${esc(f[0])}">${esc(f[1])} · ${f[2]}kcal</option>`).join('')}</datalist>
+      <div id="ml-rows" class="stack" style="gap:8px"></div>
+      <div id="ml-total" class="small"></div>
+    </div>
+    <label class="f">회원 메모 (회원이 보낸 내용, 사진 설명 등)<input type="text" id="ml-memo" value="${esc(x.memo)}"></label>
+    <label class="f">트레이너 피드백<textarea id="ml-fb" placeholder="예: 단백질 잘 챙기셨어요! 저녁 탄수화물은 조금 줄여 볼게요">${esc(x.feedback)}</textarea></label>
+    <div class="row">${id?`<span id="del-zone"><button type="button" class="btn danger sm" data-act="askDelMeal" data-v="${esc(id)}">삭제</button></span>`:''}<div class="spacer"></div><button type="button" class="btn" data-act="backMember" data-v="${esc(mid)}|diet">취소</button><button class="btn primary" type="submit">저장</button></div>
+  </form>`);
+  const add=()=>{const n=$('#ml-food').value.trim();if(!n)return;const f=FBYNAME[n];
+    MF.items.push(f?{name:f[0],unit:f[1],qty:1,kcal:f[2],protein:f[3],carb:f[4],fat:f[5]}:{name:n,unit:'',qty:1,kcal:'',protein:'',carb:'',fat:''});
+    $('#ml-food').value='';renderMealRows()};
+  $('#ml-add').onclick=add;$('#ml-food').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+  $('#ml-food').onchange=()=>{if(FBYNAME[$('#ml-food').value.trim()])add()};
+  renderMealRows();
+  $('#meal-form').onsubmit=async e=>{e.preventDefault();
+    if($('#ml-food').value.trim())add();
+    const obj={memberId:mid,date:$('#ml-date').value||today(),meal:(document.querySelector('input[name=ml-meal]:checked')||{}).value||'점심',
+      items:MF.items.map(it=>({name:it.name,unit:it.unit||'',qty:num(it.qty)??1,kcal:num(it.kcal)??'',protein:num(it.protein)??'',carb:num(it.carb)??'',fat:num(it.fat)??''})),
+      memo:$('#ml-memo').value.trim(),feedback:$('#ml-fb').value.trim(),createdAt:(id&&x.createdAt)||new Date().toISOString()};
+    if(!obj.items.length&&!obj.memo){toast('음식을 하나 이상 추가하세요');return}
+    try{await saveDoc('meals',id||uid('f'),obj);DIET_DATE=obj.date;toast('식사 기록을 저장했어요');openMember(mid,'diet')}catch(err){toast('저장하지 못했어요: '+(err&&err.code||err))}};
+}
+function renderMealRows(){
+  const box=$('#ml-rows');if(!box)return;
+  box.innerHTML=MF.items.length?MF.items.map((it,i)=>`<div class="food"><div class="row"><b>${esc(it.name)}</b><span class="small muted">${esc(it.unit?'1회 '+it.unit+' 기준':'1회 기준 직접 입력')}</span><div class="spacer"></div><button type="button" class="btn ghost sm" data-rm="${i}" aria-label="삭제">✕</button></div>
+    <div class="food-g">${[['qty','양(회)','0.5'],['kcal','kcal','1'],['protein','단백질g','0.1'],['carb','탄수g','0.1'],['fat','지방g','0.1']].map(([k,l,st])=>`<label>${l}<input type="number" min="0" step="${st}" inputmode="decimal" id="mf${i}-${k}" data-i="${i}" data-k="${k}" value="${esc(it[k])}"></label>`).join('')}</div></div>`).join(''):'<div class="empty small" style="padding:10px">음식 이름을 입력하고 추가하세요. 목록에 있는 음식은 칼로리가 자동으로 들어가요.</div>';
+  box.oninput=e=>{const t=e.target;if(t.dataset.i!=null){MF.items[t.dataset.i][t.dataset.k]=t.value;mealTotal()}};
+  box.onclick=e=>{const b=e.target.closest('[data-rm]');if(b){MF.items.splice(Number(b.dataset.rm),1);renderMealRows()}};
+  mealTotal();
+}
+function mealTotal(){const t=totalsOf([{items:MF.items}]);const el=$('#ml-total');if(el)el.innerHTML=MF.items.length?`<b>합계</b> <span class="num">${Math.round(t.kcal).toLocaleString()} kcal</span> · 단백질 <span class="num">${Math.round(t.protein)}g</span> · 탄수화물 <span class="num">${Math.round(t.carb)}g</span> · 지방 <span class="num">${Math.round(t.fat)}g</span>`:''}
+
+/* ================= 회원에게 보낼 수업 요약 ================= */
+const SUMOPTS=[['ex','운동 내용'],['muscle','자극 근육'],['cond','컨디션·통증'],['memo','코칭 포인트'],['home','집에서 할 운동'],['weight','체중 변화'],['diet','오늘 식단'],['next','다음 수업'],['remain','남은 횟수']];
+let SUM={};
+function sessionSummaryText(sid,o){
+  const s=S.sessions[sid],m=S.members[s.memberId]||{name:'회원'},L=[];
+  const sec=t=>{L.push('');L.push('▶ '+t)};
+  L.push(`📋 PT 수업 요약 | ${fmtDate(s.date)}`);
+  L.push(`${m.name} 회원님, 오늘도 수고 많으셨어요! 💪`);
+  if(o.ex&&(s.exercises||[]).length){sec('오늘 한 운동');(s.exercises||[]).forEach((x,i)=>{const p=[];if(x.sets!==''&&x.sets!=null)p.push(x.sets+'세트');if(x.reps!==''&&x.reps!=null)p.push(x.reps+'회');L.push(`${i+1}. ${x.name}${p.length?' '+p.join(' × '):''}${x.weight!==''&&x.weight!=null&&Number(x.weight)>0?' · '+x.weight+'kg':''}`)})}
+  const mu=musclesOfSession(s);
+  if(o.muscle&&mu.p.length){sec('오늘 자극한 근육');L.push('주로 쓴 근육: '+mu.p.map(mName).join(', '));if(mu.s.length)L.push('함께 쓴 근육: '+mu.s.map(mName).join(', '))}
+  if(o.cond){const prev=sessionsOf(s.memberId).filter(x=>x.id!==s.id&&((x.date||'')+(x.time||''))<((s.date||'')+(s.time||''))&&x.pain!==''&&x.pain!=null)[0];
+    const parts=[];if(condTxt[s.condition])parts.push('컨디션 '+condTxt[s.condition]);
+    if(s.pain!==''&&s.pain!=null){let p='통증 '+s.pain+'/10';if(prev){const d=Number(s.pain)-Number(prev.pain);p+=` (지난 수업 ${prev.pain} → ${s.pain}${d<0?' ✅ 좋아지고 있어요':d>0?' ⚠️ 무리하지 않게 조절할게요':''})`}parts.push(p)}
+    if(parts.length){sec('컨디션 · 통증');L.push(parts.join(' · '))}}
+  if(o.memo&&s.memo&&s.memo.trim()){sec('오늘의 코칭 포인트');s.memo.trim().split('\n').filter(Boolean).forEach(l=>L.push('- '+l.trim()))}
+  if(o.home){const ps=(m.painPatterns||[]).map(p=>PBYID[p]).filter(Boolean).slice(0,2);
+    if(ps.length){sec('집에서 해 주세요');ps.forEach(p=>{L.push('✅ 스트레칭: '+p.stretch);L.push('✅ 운동: '+p.strengthen.map(x=>EXBYID[x]?EXBYID[x].name:x).join(', '))})}}
+  if(o.weight){const w=seriesOf(s.memberId,'weight',s.date);if(w.length){sec('체중 변화');const a=w[0],b=w[w.length-1];
+    L.push(w.length>1?`${mdTxt(a.date)} ${f1(a.v)}kg → ${mdTxt(b.date)} ${f1(b.v)}kg (${signed(b.v-a.v,'kg')})`:`${mdTxt(b.date)} ${f1(b.v)}kg`);
+    const fat=seriesOf(s.memberId,'fat',s.date);if(fat.length>1)L.push(`체지방률 ${f1(fat[0].v)}% → ${f1(fat[fat.length-1].v)}% (${signed(fat[fat.length-1].v-fat[0].v,'%p')})`)}}
+  if(o.diet){const ms=mealsOf(s.memberId,s.date);if(ms.length){sec('오늘 식단');const t=totalsOf(ms),tg=m.id?dietTargets(m):{};
+    L.push(`칼로리 ${Math.round(t.kcal).toLocaleString()}kcal${tg.kcal?' / 목표 '+tg.kcal.toLocaleString()+'kcal':''} · 단백질 ${Math.round(t.protein)}g${tg.protein?' / 목표 '+tg.protein+'g':''}`);
+    ms.filter(x=>x.feedback).forEach(x=>L.push(`💬 ${x.meal}: ${x.feedback}`))}}
+  if(o.next&&s.nextPlan&&s.nextPlan.trim()){sec('다음 수업');s.nextPlan.trim().split('\n').filter(Boolean).forEach(l=>L.push('- '+l.trim()))}
+  if(o.remain&&m.id){const st=stats(m);if(st.remain!=null){L.push('');L.push(`📌 남은 수업: ${Math.max(0,st.remain)}회 (총 ${st.total}회)`)}}
+  L.push('');L.push('──────────');L.push('궁금한 점은 언제든 편하게 물어봐 주세요 😊');
+  return L.join('\n');
+}
+function summaryModal(sid){
+  const s=S.sessions[sid];if(!s)return;
+  if(!Object.keys(SUM).length)SUMOPTS.forEach(([k])=>SUM[k]=true);
+  const has={weight:seriesOf(s.memberId,'weight',s.date).length>0,diet:mealsOf(s.memberId,s.date).length>0};
+  openModal(`<div class="sheet-h"><h2>회원에게 보낼 요약</h2><div class="spacer"></div><button class="btn ghost" data-act="openSession" data-v="${esc(sid)}">닫기</button></div>
+  <div class="stack">
+    <div class="f"><span>넣을 내용</span><div class="chips" id="sum-opts">${SUMOPTS.map(([k,l])=>`<button type="button" class="chip" data-opt="${k}" aria-pressed="${SUM[k]&&has[k]!==false}" ${has[k]===false?'disabled title="기록이 없어요"':''}>${l}</button>`).join('')}</div></div>
+    <textarea id="sum-text" style="min-height:340px;font-size:14px;line-height:1.6"></textarea>
+    <p class="small muted" style="margin:0">내용은 여기서 바로 고칠 수 있어요. 위 항목을 바꾸면 직접 고친 내용은 처음 상태로 돌아가요.</p>
+    <div class="row"><div class="spacer"></div>${navigator.share?'<button class="btn" id="sum-share">공유 (카톡·밴드)</button>':''}<button class="btn primary" id="sum-copy">복사하기</button></div>
+  </div>`);
+  const gen=()=>{const o={};SUMOPTS.forEach(([k])=>o[k]=SUM[k]&&has[k]!==false);$('#sum-text').value=sessionSummaryText(sid,o)};
+  gen();
+  $('#sum-opts').onclick=e=>{const b=e.target.closest('[data-opt]');if(!b||b.disabled)return;SUM[b.dataset.opt]=!SUM[b.dataset.opt];b.setAttribute('aria-pressed',String(SUM[b.dataset.opt]));gen()};
+  $('#sum-copy').onclick=()=>{const ta=$('#sum-text'),t=ta.value;
+    const fallback=()=>{ta.focus();ta.select();try{document.execCommand('copy');toast('복사했어요. 밴드나 카톡에 붙여넣기 하세요')}catch(e){toast('텍스트를 길게 눌러 복사하세요')}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('복사했어요. 밴드나 카톡에 붙여넣기 하세요'),fallback);else fallback()};
+  const sh=$('#sum-share');if(sh)sh.onclick=()=>{navigator.share({text:$('#sum-text').value}).catch(()=>{})};
+}
+
 function exportData(){
-  const data={app:'pt-muscle-note',version:1,exportedAt:new Date().toISOString(),members:S.members,sessions:S.sessions};
+  const data={app:'pt-muscle-note',version:2,exportedAt:new Date().toISOString(),members:S.members,sessions:S.sessions,body:S.body,meals:S.meals};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='PT근육노트-백업-'+today()+'.json';
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
@@ -864,21 +1164,29 @@ function importData(e){
   r.onload=()=>{try{
     const j=JSON.parse(r.result);if(j.app!=='pt-muscle-note'||typeof j.members!=='object')throw 0;
     const nm=Object.keys(j.members||{}).length,ns=Object.keys(j.sessions||{}).length;
-    Object.assign(S.members,j.members||{});Object.assign(S.sessions,j.sessions||{});saveLocal();renderAll();
+    Object.assign(S.members,j.members||{});Object.assign(S.sessions,j.sessions||{});Object.assign(S.body,j.body||{});Object.assign(S.meals,j.meals||{});saveLocal();renderAll();
     toast(`회원 ${nm}명, 일지 ${ns}개를 불러왔어요`);
   }catch(err){toast('PT 근육노트 백업 파일이 아니에요')}};
   r.readAsText(f);e.target.value='';
 }
 function loadSample(){
   const M={
-    'm-example-1':{id:'m-example-1',name:'(예시) 김민지',phone:'010-0000-0000',gender:'여',birth:'1992-04-12',startDate:'2026-10-01',totalSessions:20,goal:'거북목·어깨 결림 개선, 체지방 감량',memo:'사무직, 하루 9시간 앉아 있음. 예시 데이터이니 지워도 됩니다.',painPatterns:['ucs','lcs'],createdAt:'2026-10-01T09:00:00Z'},
-    'm-example-2':{id:'m-example-2',name:'(예시) 박준호',phone:'010-0000-0001',gender:'남',birth:'1987-09-03',startDate:'2026-09-15',totalSessions:10,goal:'스쿼트 자세 교정, 하체 근력',memo:'스쿼트 시 무릎이 안으로 모임. 예시 데이터.',painPatterns:['valgus','ankle'],createdAt:'2026-09-15T09:00:00Z'}};
+    'm-example-1':{id:'m-example-1',name:'(예시) 김민지',phone:'010-0000-0000',gender:'여',birth:'1992-04-12',startDate:'2026-10-01',totalSessions:20,goal:'거북목·어깨 결림 개선, 체지방 감량',memo:'사무직, 하루 9시간 앉아 있음. 예시 데이터이니 지워도 됩니다.',painPatterns:['ucs','lcs'],height:163,activity:'light',dietGoal:'loss',createdAt:'2026-10-01T09:00:00Z'},
+    'm-example-2':{id:'m-example-2',name:'(예시) 박준호',phone:'010-0000-0001',gender:'남',birth:'1987-09-03',startDate:'2026-09-15',totalSessions:10,goal:'스쿼트 자세 교정, 하체 근력',memo:'스쿼트 시 무릎이 안으로 모임. 예시 데이터.',painPatterns:['valgus','ankle'],height:178,activity:'mid',dietGoal:'keep',createdAt:'2026-09-15T09:00:00Z'}};
   const ex=(id,sets,reps,weight)=>({exId:id,name:EXBYID[id].name,sets,reps,weight});
   const Ss={
     's-example-1':{id:'s-example-1',memberId:'m-example-1',date:'2026-11-20',time:'19:00',exercises:[ex('chintuck',3,10,''),ex('ytw',3,10,1),ex('row',4,12,25),ex('deadbug',3,10,'')],condition:4,pain:3,memo:'로우 때 어깨 으쓱 올라감 → 견갑 하강 큐잉',nextPlan:'흉근 스트레칭 추가, 글루트 브릿지',createdAt:'2026-11-20T11:00:00Z'},
     's-example-2':{id:'s-example-2',memberId:'m-example-1',date:'2026-11-25',time:'19:00',exercises:[ex('glutebridge',3,15,''),ex('facepull',3,15,10),ex('latpull',4,12,30)],condition:3,pain:2,memo:'목 결림 지난주보다 줄었다고 함',nextPlan:'플랭크 시간 늘리기',createdAt:'2026-11-25T11:00:00Z'},
     's-example-3':{id:'s-example-3',memberId:'m-example-2',date:'2026-11-26',time:'07:00',exercises:[ex('clamshell',3,15,''),ex('squat',5,8,80),ex('calfraise',3,15,40)],condition:5,pain:0,memo:'밴드 감고 스쿼트 시 무릎 정렬 양호',nextPlan:'불가리안 스플릿 스쿼트',createdAt:'2026-11-26T00:00:00Z'}};
-  Object.assign(S.members,M);Object.assign(S.sessions,Ss);
+  const bd=(mid,date,weight,fat,muscle,waist)=>['b-ex-'+mid.slice(-1)+date.replace(/-/g,''),{id:'b-ex-'+mid.slice(-1)+date.replace(/-/g,''),memberId:mid,date,weight,fat,muscle,waist,memo:'',createdAt:date+'T08:00:00Z'}];
+  const B=Object.fromEntries([bd('m-example-1','2026-10-01',63.2,31.0,22.1,78),bd('m-example-1','2026-10-15',62.6,30.4,22.2,''),bd('m-example-1','2026-11-01',61.9,29.8,22.3,76),bd('m-example-1','2026-11-15',61.1,29.0,22.4,''),bd('m-example-1','2026-11-25',60.4,28.3,22.6,74),
+    bd('m-example-2','2026-09-15',82.0,22.0,37.5,''),bd('m-example-2','2026-10-15',81.2,21.3,37.8,''),bd('m-example-2','2026-11-15',80.5,20.8,38.0,'')]);
+  const fd=(n,qty)=>{const f=FBYNAME[n];return {name:f[0],unit:f[1],qty,kcal:f[2],protein:f[3],carb:f[4],fat:f[5]}};
+  const Ml={
+    'f-ex-1':{id:'f-ex-1',memberId:'m-example-1',date:'2026-11-25',meal:'아침',items:[fd('그릭요거트(무가당)',1),fd('바나나',1)],memo:'',feedback:'',createdAt:'2026-11-25T00:00:00Z'},
+    'f-ex-2':{id:'f-ex-2',memberId:'m-example-1',date:'2026-11-25',meal:'점심',items:[fd('현미밥',1),fd('닭가슴살(삶은)',1),fd('샐러드 채소',1),fd('오리엔탈 드레싱',1)],memo:'회사 근처 샐러드집',feedback:'',createdAt:'2026-11-25T03:00:00Z'},
+    'f-ex-3':{id:'f-ex-3',memberId:'m-example-1',date:'2026-11-25',meal:'저녁',items:[fd('고구마',1),fd('계란',2),fd('두부',1)],memo:'',feedback:'단백질 잘 챙기셨어요! 간식으로 아몬드 한 줌 추가해 보세요',createdAt:'2026-11-25T10:00:00Z'}};
+  Object.assign(S.members,M);Object.assign(S.sessions,Ss);Object.assign(S.body,B);Object.assign(S.meals,Ml);
   try{saveLocal()}catch(e){toast('저장하지 못했어요');return}
   renderAll();toast('예시 회원 2명을 넣었어요. 둘러본 뒤 삭제하세요');
 }
@@ -888,12 +1196,26 @@ const ACT={
   closeModal,
   addMember:()=>memberForm(),
   editMember:v=>memberForm(v),
-  openMember,
+  openMember:v=>openMember(v,'info'),
+  mtab:v=>{const [id,t]=v.split('|');openMember(id,t)},
+  backMember:v=>{const [id,t]=v.split('|');openMember(id,t)},
+  addBody:v=>bodyForm(v),
+  editBody:v=>bodyForm(null,v),
+  askDelBody:v=>{$('#del-zone').innerHTML=`<span class="small">이 기록을 삭제할까요?</span> <button type="button" class="btn danger sm" data-act="delBody" data-v="${esc(v)}">삭제</button>`},
+  delBody:async v=>{const mid=S.body[v]&&S.body[v].memberId;try{await delDoc('body',v);toast('삭제했어요');openMember(mid,'body')}catch(e){toast('삭제하지 못했어요')}},
+  dietTarget:v=>dietTargetForm(v),
+  dietDay:v=>{const [id,d]=v.split('|');if(d==='0')DIET_DATE=today();else{const x=new Date(DIET_DATE+'T00:00:00');x.setDate(x.getDate()+Number(d));x.setMinutes(x.getMinutes()-x.getTimezoneOffset());DIET_DATE=x.toISOString().slice(0,10)}openMember(id,'diet')},
+  dietGo:v=>{const [id,d]=v.split('|');DIET_DATE=d;openMember(id,'diet')},
+  addMeal:v=>{const [id,meal]=v.split('|');mealForm(id,null,meal)},
+  editMeal:v=>{const x=S.meals[v];if(x)mealForm(x.memberId,v)},
+  askDelMeal:v=>{$('#del-zone').innerHTML=`<span class="small">이 식사 기록을 삭제할까요?</span> <button type="button" class="btn danger sm" data-act="delMeal" data-v="${esc(v)}">삭제</button>`},
+  delMeal:async v=>{const mid=S.meals[v]&&S.meals[v].memberId;try{await delDoc('meals',v);toast('삭제했어요');openMember(mid,'diet')}catch(e){toast('삭제하지 못했어요')}},
+  summary:v=>summaryModal(v),
   openSession,
   newSession:v=>sessionForm(null,v||''),
   editSession:v=>sessionForm(v),
-  askDelMember:v=>{const n=sessionsOf(v).length;$('#del-zone').innerHTML=`<span class="small">회원과 수업일지 ${n}개를 삭제할까요? 되돌릴 수 없어요.</span><button class="btn danger sm" data-act="delMember" data-v="${esc(v)}">삭제</button><button class="btn sm" data-act="openMember" data-v="${esc(v)}">취소</button>`},
-  delMember:async v=>{try{for(const s of sessionsOf(v))await delDoc('sessions',s.id);await delDoc('members',v);closeModal();toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}},
+  askDelMember:v=>{const n=sessionsOf(v).length;$('#del-zone').innerHTML=`<span class="small">회원과 수업일지 ${n}개, 체중·식단 기록을 모두 삭제할까요? 되돌릴 수 없어요.</span><button class="btn danger sm" data-act="delMember" data-v="${esc(v)}">삭제</button><button class="btn sm" data-act="openMember" data-v="${esc(v)}">취소</button>`},
+  delMember:async v=>{try{for(const s of sessionsOf(v))await delDoc('sessions',s.id);for(const b of bodyOf(v))await delDoc('body',b.id);for(const x of mealsOf(v))await delDoc('meals',x.id);await delDoc('members',v);closeModal();toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}},
   askDelSession:v=>{$('#del-zone').innerHTML=`<span class="small">이 일지를 삭제할까요?</span><button class="btn danger sm" data-act="delSession" data-v="${esc(v)}">삭제</button><button class="btn sm" data-act="openSession" data-v="${esc(v)}">취소</button>`},
   delSession:async v=>{try{await delDoc('sessions',v);closeModal();toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}},
   anatMode:v=>{A.mode=v;renderAnatPanel();applyHighlights()},

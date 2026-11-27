@@ -1,5 +1,5 @@
 // 오프라인에서도 열리도록 앱 파일과 3D 모델을 캐시합니다. 앱을 고치면 VERSION을 올리세요.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'pt-muscle-note-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest', './anatomy.glb', './icons/icon.svg', './icons/icon-192.png'];
 self.addEventListener('install', e => {

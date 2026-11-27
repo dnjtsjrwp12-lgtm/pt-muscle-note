@@ -14,9 +14,11 @@ main에 push하면 1~2분 뒤 https://dnjtsjrwp12-lgtm.github.io/pt-muscle-note/
   새 근육 id를 추가하면 build 스크립트의 `MAP`과 모델도 같이 맞춰야 3D에 표시된다.
 
 ## 데이터
-- 서버 없음. 회원(`members`)과 일지(`sessions`)는 브라우저 localStorage 키 `pt-muscle-note-v1`에 저장된다.
+- 서버 없음. 회원(`members`), 일지(`sessions`), 체중·체성분(`body`), 식사(`meals`)는 브라우저 localStorage 키 `pt-muscle-note-v1`에 한 객체로 저장된다.
+- 식단 목표: 회원 문서의 `height`, `activity`, `dietGoal`, `targetKcal`, `targetProtein` (Mifflin-St Jeor 자동 계산, 직접 입력 우선).
+- 수업 요약 문구는 네이버 밴드·카톡에 붙여넣는 평문이다. 마크다운(**, #, 표)을 쓰지 말고 ▶ ✅ ⚠️ ─ 같은 기호와 줄바꿈만 쓴다.
 - 이미 쓰는 사람들의 기록이 남아 있으므로, 저장 형식을 바꿀 때는 예전 데이터를 읽을 수 있게 변환 코드를 넣는다. 키를 바꾸거나 기존 필드를 지우지 않는다.
-- 백업 파일 형식: `{app:'pt-muscle-note', version, members, sessions}`.
+- 백업 파일 형식: `{app:'pt-muscle-note', version:2, members, sessions, body, meals}` (version 1 파일도 불러올 수 있어야 한다).
 
 ## 배포 시 꼭 할 일
 - 앱 파일을 고치면 `sw.js`의 `VERSION`을 올린다(오프라인 캐시 갱신). 안 올리면 휴대폰에 예전 화면이 남는다.
