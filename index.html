@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PT 근육노트</title>
+<meta name="description" content="트레이너용 회원관리·수업일지와 3D 근육 해부학">
+<meta name="theme-color" content="#1d6b67">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PT 근육노트">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: sticky header with 4 views; anatomy view = 3D stage + side panel (stacks on phone). */
+:root{
+  --bg:#eef2f1; --surface:#ffffff; --surface-2:#f6f8f8; --ink:#16232a; --muted:#5b6a71; --line:#d9e1e0;
+  --accent:#c4463a; --accent-ink:#ffffff; --teal:#1d6b67; --teal-soft:#dcecea;
+  --prim:#e0402f; --sec:#ef9a34; --short:#c2185b; --long:#2f6fd1; --ok:#2f7d55; --warn:#b26b12;
+  --f-display:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1417; --surface:#162026; --surface-2:#1b272e; --ink:#e4ebed; --muted:#93a3aa; --line:#27363d;
+  --accent:#e8665b; --accent-ink:#1a0d0b; --teal:#55b6ad; --teal-soft:#1c3332;
+  --prim:#ff5a47; --sec:#f5aa4a; --short:#e94a8a; --long:#5b93ef; --ok:#5cbf8a; --warn:#e3a24a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1417; --surface:#162026; --surface-2:#1b272e; --ink:#e4ebed; --muted:#93a3aa; --line:#27363d;
+  --accent:#e8665b; --accent-ink:#1a0d0b; --teal:#55b6ad; --teal-soft:#1c3332;
+  --prim:#ff5a47; --sec:#f5aa4a; --short:#e94a8a; --long:#5b93ef; --ok:#5cbf8a; --warn:#e3a24a; color-scheme:dark}
+*{box-sizing:border-box}
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+img{max-width:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{font-family:var(--f-display);font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.brand i{width:12px;height:22px;border-radius:6px;background:linear-gradient(var(--accent),var(--short));display:inline-block}
+nav.tabs{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:8px 12px;border-radius:8px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-current="true"]{background:var(--teal-soft);color:var(--teal);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:24px;font-weight:700}
+h2{font-size:17px;font-weight:600}
+h3{font-size:15px;font-weight:600}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.eyebrow{font-size:12px;letter-spacing:.06em;color:var(--muted);font-weight:500}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:var(--surface)}
+.btn.ghost{border-color:transparent;background:none}
+.btn.danger{color:var(--accent);border-color:var(--accent)}
+.btn.sm{padding:5px 10px;font-size:13px}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.stat b{display:block;font-family:var(--f-num);font-size:26px;font-weight:500;line-height:1.2}
+.stat span{font-size:13px;color:var(--muted)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;width:100%}
+.item:first-child{border-top:0}
+.item:hover{background:var(--surface-2)}
+.item .main{flex:1;min-width:0}
+.item .t{font-weight:600}
+.item .s{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--teal-soft);color:var(--teal);display:grid;place-items:center;font-weight:700;flex:none}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}
+.pill.bad{color:var(--accent);border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--teal)}
+input[type=text],input[type=tel],input[type=date],input[type=time],input[type=number],input[type=search],select,textarea{
+  width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;min-width:0}
+textarea{min-height:70px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);min-width:0}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.banner{background:var(--teal-soft);color:var(--teal);padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:14px}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(10,18,22,.5);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;
+  padding:max(24px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 24px max(12px,env(safe-area-inset-left,0px))}
+.sheet{background:var(--surface);border-radius:14px;width:100%;max-width:720px;padding:20px;border:1px solid var(--line)}
+.sheet-h{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.exrow{display:grid;grid-template-columns:1fr 64px 64px 78px 34px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.exrow .n{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exrow input{padding:6px}
+.exhead{font-size:12px;color:var(--muted);border-top:0}
+.segs{display:flex;gap:6px;flex-wrap:wrap}
+.segs label{border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px}
+.segs input{position:absolute;opacity:0;pointer-events:none}
+.segs label:has(input:checked){background:var(--teal);color:var(--surface);border-color:var(--teal)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:30;font-size:14px}
+/* anatomy */
+.anat{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.stage{position:sticky;top:calc(env(safe-area-inset-top,0px) + 70px);background:radial-gradient(ellipse at 50% 35%,var(--surface) 0%,var(--surface-2) 75%);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+#canvas-wrap{height:min(78vh,700px);min-height:420px;position:relative;touch-action:none}
+#canvas-wrap canvas{display:block;width:100%!important;height:100%!important;cursor:grab}
+.stage-tools{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.stage-tools .btn{background:var(--surface)}
+.stage-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--muted);text-align:center;max-width:80%}
+.stage-tools .btn[aria-pressed="false"]{color:var(--muted);text-decoration:line-through}
+.legend{position:absolute;left:10px;bottom:10px;right:10px;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);pointer-events:none}
+.legend span{display:inline-flex;align-items:center;gap:5px;background:var(--surface);padding:3px 8px;border-radius:6px;border:1px solid var(--line)}
+.mcard{border-left:3px solid var(--teal);padding:4px 0 4px 12px}
+.mlist{display:flex;flex-wrap:wrap;gap:6px}
+.note{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:8px;padding:10px 12px}
+.exbtn{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;cursor:pointer}
+.exbtn[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+@media (max-width:820px){
+  .anat{grid-template-columns:1fr}
+  .stage{position:relative;top:0}
+  #canvas-wrap{height:58vh;min-height:360px}
+  .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stat b{font-size:22px}
+  .exrow{grid-template-columns:1fr 52px 52px 64px 30px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand"><i></i>PT 근육노트</div>
+  <nav class="tabs" aria-label="화면">
+    <button data-act="tab" data-v="home" id="tab-home">홈</button>
+    <button data-act="tab" data-v="members" id="tab-members">회원</button>
+    <button data-act="tab" data-v="log" id="tab-log">수업일지</button>
+    <button data-act="tab" data-v="anatomy" id="tab-anatomy">3D 해부학</button>
+  </nav>
+</div></header>
+
+<main>
+  <div id="store-note" class="banner" hidden></div>
+  <section id="view-home"></section>
+  <section id="view-members" hidden></section>
+  <section id="view-log" hidden></section>
+  <section id="view-anatomy" hidden>
+    <div class="anat">
+      <div class="stage">
+        <div id="canvas-wrap"></div>
+        <div class="stage-tools">
+          <button class="btn sm" data-act="cam" data-v="front">앞</button>
+          <button class="btn sm" data-act="cam" data-v="back">뒤</button>
+          <button class="btn sm" data-act="cam" data-v="side">옆</button>
+          <button class="btn sm" data-act="cam" data-v="reset">초기화</button>
+          <button class="btn sm" data-act="ghost" id="ghost-btn" aria-pressed="true">주변 흐리게</button>
+          <button class="btn sm" data-act="bones" id="bone-btn" aria-pressed="true">뼈</button>
+        </div>
+        <div class="stage-msg" id="stage-msg" hidden></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="stack" id="anat-panel"></div>
+    </div>
+  </section>
+</main>
+<div id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/libs/meshopt_decoder.js"></script>
+<script>
+"use strict";
+/* ================= 근육 데이터 =================
+   pos: 오른쪽 기준 [x,y,z] (x>0 이면 좌우 대칭으로 2개 생성), r: 타원체 반지름, rot: 회전 */
+const MUSCLES=[
+ {id:'scm',ko:'흉쇄유돌근',en:'Sternocleidomastoid',region:'목',pos:[.036,1.5,.035],r:[.013,.056,.013],rot:[-.35,0,-.3],fn:'고개를 돌리고 앞으로 숙임. 거북목에서 짧아지기 쉬움',st:'고개를 반대쪽으로 기울이고 살짝 위를 보며 늘이기'},
+ {id:'levator',ko:'견갑거근',en:'Levator scapulae',region:'목',pos:[.056,1.5,-.035],r:[.013,.05,.014],rot:[0,0,.45],fn:'어깨뼈를 위로 올림. 목 뒤·어깨 결림의 단골',st:'고개를 반대쪽 겨드랑이 방향으로 숙이기'},
+ {id:'uptrap',ko:'상부 승모근',en:'Upper trapezius',region:'목·어깨',pos:[.08,1.455,-.03],r:[.075,.03,.04],rot:[0,0,-.32],fn:'어깨를 으쓱 올리고 목을 젖힘',st:'한 손으로 의자를 잡고 고개를 반대쪽으로 기울이기'},
+ {id:'adelt',ko:'전면 삼각근',en:'Anterior deltoid',region:'어깨',pos:[.21,1.385,.035],r:[.04,.06,.035],fn:'팔을 앞으로 들어 올림(굴곡)',st:'뒤로 손깍지 끼고 가슴 펴기'},
+ {id:'mdelt',ko:'측면 삼각근',en:'Lateral deltoid',region:'어깨',pos:[.243,1.38,0],r:[.028,.056,.036],fn:'팔을 옆으로 들어 올림(외전)',st:'팔을 몸 앞으로 가로질러 당기기'},
+ {id:'pdelt',ko:'후면 삼각근',en:'Posterior deltoid',region:'어깨',pos:[.21,1.385,-.035],r:[.04,.06,.035],fn:'팔을 뒤로 보냄(수평 외전)',st:'팔을 몸 앞으로 가로질러 당기기'},
+ {id:'infra',ko:'극하근·소원근(회전근개)',en:'Infraspinatus / Teres minor',region:'어깨',pos:[.12,1.33,-.086],r:[.042,.045,.022],fn:'팔을 바깥으로 돌림(외회전). 어깨 안정화',st:'슬리퍼 스트레치(옆으로 누워 팔 내회전)'},
+ {id:'pec',ko:'대흉근',en:'Pectoralis major',region:'가슴',pos:[.085,1.33,.1],r:[.085,.065,.032],fn:'팔을 앞으로 모으고 안쪽으로 돌림',st:'문틀에 팔을 대고 몸을 앞으로'},
+ {id:'pecminor',ko:'소흉근',en:'Pectoralis minor',region:'가슴',pos:[.115,1.405,.082],r:[.035,.02,.018],fn:'어깨뼈를 앞·아래로 당김. 라운드숄더의 핵심',st:'폼롤러에 누워 팔 벌리기, 문틀 높은 위치 스트레칭'},
+ {id:'serratus',ko:'전거근',en:'Serratus anterior',region:'가슴 옆',pos:[.15,1.24,.045],r:[.03,.06,.03],fn:'어깨뼈를 앞으로 밀고 위로 회전. 날개뼈 방지',st:'—(주로 강화 대상)'},
+ {id:'biceps',ko:'이두근',en:'Biceps brachii',region:'팔',pos:[.235,1.25,.03],r:[.033,.085,.032],fn:'팔꿈치 굽힘, 전완 회외',st:'벽에 손바닥 대고 몸 돌리기'},
+ {id:'triceps',ko:'삼두근',en:'Triceps brachii',region:'팔',pos:[.235,1.25,-.03],r:[.035,.095,.033],fn:'팔꿈치 폄',st:'팔을 머리 위로 올려 팔꿈치 굽히고 당기기'},
+ {id:'forearmF',ko:'전완 굴곡근',en:'Forearm flexors',region:'팔',pos:[.258,1.0,.02],r:[.028,.09,.026],fn:'손목·손가락 굽힘(그립)',st:'팔 펴고 손바닥 위로, 손가락 뒤로 젖히기'},
+ {id:'forearmE',ko:'전완 신전근',en:'Forearm extensors',region:'팔',pos:[.258,1.0,-.016],r:[.027,.09,.025],fn:'손목 젖힘. 테니스엘보 부위',st:'팔 펴고 손등 위로, 손목 아래로 굽히기'},
+ {id:'rectus',ko:'복직근',en:'Rectus abdominis',region:'복부',pos:[0,1.08,.085],r:[.06,.15,.03],fn:'몸통 굽힘, 골반 후방경사',st:'코브라 자세'},
+ {id:'oblique',ko:'복사근',en:'Obliques',region:'복부',pos:[.115,1.07,.06],r:[.04,.1,.03],fn:'몸통 회전·옆굽힘, 코어 안정',st:'서서 옆구리 늘이기'},
+ {id:'iliopsoas',ko:'장요근(고관절 굴곡근)',en:'Iliopsoas',region:'골반 앞',pos:[.07,.92,.085],r:[.028,.055,.022],fn:'다리를 앞으로 들어 올림. 오래 앉으면 짧아짐',st:'런지 자세 고관절 굴곡근 스트레칭'},
+ {id:'tfl',ko:'대퇴근막장근(TFL)',en:'Tensor fasciae latae',region:'골반 옆',pos:[.145,.88,.035],r:[.025,.05,.025],fn:'고관절 굴곡·내회전·외전. IT밴드와 연결',st:'다리를 뒤로 교차해 옆으로 늘이기'},
+ {id:'quads',ko:'광근(대퇴사두근)',en:'Vastus lateralis / medialis / intermedius',region:'허벅지 앞',pos:[.105,.7,.045],r:[.06,.17,.05],fn:'무릎 폄. 대퇴직근은 고관절 굴곡도',st:'서서 발목 잡고 뒤꿈치를 엉덩이로'},
+ {id:'adductor',ko:'내전근(치골근·박근 포함)',en:'Adductors, pectineus, gracilis',region:'허벅지 안쪽',pos:[.05,.74,0],r:[.03,.13,.045],fn:'다리를 안으로 모음',st:'나비 자세, 사이드 런지'},
+ {id:'tibialis',ko:'전경골근',en:'Tibialis anterior',region:'정강이',pos:[.112,.3,.03],r:[.02,.13,.02],fn:'발목을 위로 당김(배측굴곡)',st:'무릎 꿇고 발등 대고 앉기'},
+ {id:'midtrap',ko:'중·하부 승모근',en:'Middle/lower trapezius',region:'등',pos:[0,1.32,-.098],r:[.035,.12,.022],fn:'어깨뼈를 모으고 아래로 내림. 자세 유지',st:'—(주로 강화 대상)'},
+ {id:'rhomboid',ko:'능형근',en:'Rhomboids',region:'등',pos:[.065,1.33,-.094],r:[.035,.05,.02],fn:'어깨뼈를 척추 쪽으로 모음',st:'양팔 앞으로 감싸안고 등 둥글게'},
+ {id:'lats',ko:'광배근',en:'Latissimus dorsi',region:'등',pos:[.13,1.2,-.065],r:[.055,.12,.04],fn:'팔을 아래·뒤로 당김, 내회전',st:'벽 잡고 엉덩이 뒤로 빼며 겨드랑이 늘이기'},
+ {id:'erector',ko:'척추기립근',en:'Erector spinae',region:'허리·등',pos:[.03,1.1,-.088],r:[.022,.17,.025],fn:'척추를 세우고 젖힘',st:'무릎 껴안고 누워 허리 둥글게'},
+ {id:'ql',ko:'요방형근',en:'Quadratus lumborum',region:'허리',pos:[.075,1.0,-.075],r:[.028,.045,.02],fn:'골반을 끌어올림, 옆굽힘. 한쪽 허리 통증',st:'옆으로 누워 위쪽 다리 떨어뜨리기'},
+ {id:'glutemed',ko:'중둔근',en:'Gluteus medius',region:'엉덩이 옆',pos:[.135,.95,-.035],r:[.045,.04,.04],fn:'다리를 옆으로 벌림, 한발 서기 때 골반 안정',st:'누워 다리 꼬아 무릎 당기기'},
+ {id:'glutemax',ko:'대둔근',en:'Gluteus maximus',region:'엉덩이',pos:[.08,.86,-.08],r:[.075,.075,.05],fn:'고관절 폄. 계단·스쿼트의 주동근',st:'누워서 피겨4 스트레칭'},
+ {id:'hams',ko:'햄스트링',en:'Hamstrings',region:'허벅지 뒤',pos:[.1,.68,-.04],r:[.055,.16,.045],fn:'무릎 굽힘, 고관절 폄',st:'누워서 다리 들어 올리기(밴드)'},
+ {id:'gastroc',ko:'비복근',en:'Gastrocnemius',region:'종아리',pos:[.1,.38,-.035],r:[.042,.1,.04],fn:'발끝으로 서기, 무릎 굽힘 보조',st:'벽 밀며 뒷다리 무릎 편 종아리 스트레칭'},
+ {id:'soleus',ko:'가자미근',en:'Soleus',region:'종아리',pos:[.1,.23,-.022],r:[.036,.08,.03],fn:'발끝으로 서기(무릎 굽힌 상태)',st:'벽 밀며 뒷다리 무릎 굽힌 종아리 스트레칭'}
+];
+/* 정밀 모델(Z-Anatomy)에서 추가로 구분되는 근육 — 단순 모델에는 없음 */
+MUSCLES.push(
+ {id:'dnf',ko:'심부 목굴곡근',en:'Longus colli / capitis',region:'목',fn:'목 앞쪽 깊은 곳에서 목뼈 정렬을 유지. 거북목에서 약해짐',st:'—(친 턱으로 강화)'},
+ {id:'scalene',ko:'사각근',en:'Scalenes',region:'목',fn:'목을 옆으로 굽히고 갈비뼈를 들어 올림(보조 호흡근)',st:'고개를 옆·뒤로 기울이고 손으로 쇄골을 눌러 고정'},
+ {id:'suboccip',ko:'후두하근',en:'Suboccipitals',region:'목',fn:'머리를 뒤로 젖히고 미세 조절. 거북목에서 짧아져 두통을 일으킴',st:'친 턱 자세로 뒤통수 늘이기'},
+ {id:'splenius',ko:'판상근·목 신전근',en:'Splenius / Semispinalis colli',region:'목',fn:'목을 젖히고 돌림',st:'양손으로 뒤통수를 잡고 턱을 가슴 쪽으로'},
+ {id:'supra',ko:'극상근(회전근개)',en:'Supraspinatus',region:'어깨',fn:'팔을 옆으로 들기 시작할 때 작동, 어깨 관절 안정. 충돌·파열이 흔한 부위',st:'팔을 등 뒤로 돌려 반대손으로 당기기'},
+ {id:'subscap',ko:'견갑하근(회전근개)',en:'Subscapularis',region:'어깨',fn:'팔을 안쪽으로 돌림(내회전), 어깨 앞쪽 안정',st:'문틀에 팔을 대고 몸을 돌려 외회전 스트레칭'},
+ {id:'teresmaj',ko:'대원근',en:'Teres major',region:'등',fn:'광배근과 함께 팔을 아래·뒤로 당기고 안쪽으로 돌림',st:'광배근 스트레칭과 같음'},
+ {id:'brachialis',ko:'상완근·오훼완근',en:'Brachialis / Coracobrachialis',region:'팔',fn:'팔꿈치 굽힘의 핵심(상완근), 팔을 앞·안으로 모음(오훼완근)',st:'팔을 펴고 손등을 벽에 대고 몸 돌리기'},
+ {id:'brachiorad',ko:'완요골근',en:'Brachioradialis',region:'팔',fn:'엄지가 위인 상태로 팔꿈치 굽힘(해머 컬)',st:'팔을 펴고 주먹 쥔 손목을 아래로 굽히기'},
+ {id:'tva',ko:'복횡근',en:'Transversus abdominis',region:'복부',fn:'배를 코르셋처럼 조여 허리를 안정시킴. 복압 형성',st:'—(주로 강화 대상)'},
+ {id:'diaphragm',ko:'횡격막',en:'Diaphragm',region:'몸통 속',fn:'주 호흡근. 복압과 코어 안정에 관여',st:'갈비뼈를 옆으로 넓히는 호흡 연습'},
+ {id:'multifidus',ko:'다열근·회선근(척추 심부)',en:'Multifidus / Rotatores',region:'허리·등',fn:'척추 마디마디를 안정. 만성 요통에서 약해짐',st:'—(주로 강화 대상)'},
+ {id:'rectfem',ko:'대퇴직근',en:'Rectus femoris',region:'허벅지 앞',fn:'무릎 폄 + 고관절 굽힘(두 관절 근육). 골반 전방경사에서 짧아짐',st:'서서 발목을 잡고 골반을 앞으로 밀기'},
+ {id:'sartorius',ko:'봉공근',en:'Sartorius',region:'허벅지 앞',fn:'고관절 굽힘·외회전, 무릎 굽힘(책상다리 자세)',st:'런지 자세 고관절 굴곡근 스트레칭'},
+ {id:'itband',ko:'장경인대(IT밴드)',en:'Iliotibial tract',region:'허벅지 옆',fn:'TFL·대둔근에서 이어지는 두꺼운 힘줄막. 무릎 바깥 안정 (근육은 아님)',st:'TFL·대둔근 이완이 우선, 폼롤러는 가볍게'},
+ {id:'glutemin',ko:'소둔근',en:'Gluteus minimus',region:'엉덩이 옆',fn:'중둔근과 함께 골반 안정, 고관절 내회전',st:'누워 다리를 꼬아 무릎 당기기'},
+ {id:'deeprot',ko:'심부 외회전근(이상근 등)',en:'Piriformis & deep rotators',region:'엉덩이 속',fn:'다리를 바깥으로 돌리고 고관절을 안정. 이상근 증후군 부위',st:'피겨4 스트레칭, 비둘기 자세'},
+ {id:'popliteus',ko:'슬와근',en:'Popliteus',region:'무릎 뒤',fn:'펴진 무릎의 잠금을 풀어줌(내회전)',st:'—'},
+ {id:'tibpost',ko:'후경골근',en:'Tibialis posterior',region:'종아리 속',fn:'발 아치를 받치고 발을 안으로 돌림(내번)',st:'종아리 스트레칭'},
+ {id:'fibularis',ko:'비골근',en:'Fibularis (peroneus)',region:'종아리 옆',fn:'발을 바깥으로 돌림(외번), 발목 바깥 안정',st:'발바닥을 안쪽으로 돌려 늘이기'}
+);
+const MBYID=Object.fromEntries(MUSCLES.map(m=>[m.id,m]));
+
+/* ================= 운동 라이브러리 ================= p=주동근, s=보조근 */
+const EXCATS=['하체','가슴','등','어깨','팔','코어','교정운동'];
+const EXERCISES=[
+ {id:'squat',name:'스쿼트',cat:'하체',p:['quads','glutemax','adductor'],s:['hams','erector','rectus','soleus']},
+ {id:'deadlift',name:'데드리프트',cat:'하체',p:['glutemax','hams','erector'],s:['quads','uptrap','lats','forearmF','adductor']},
+ {id:'rdl',name:'루마니안 데드리프트',cat:'하체',p:['hams','glutemax'],s:['erector','forearmF']},
+ {id:'lunge',name:'런지',cat:'하체',p:['quads','glutemax'],s:['glutemed','adductor','hams']},
+ {id:'bss',name:'불가리안 스플릿 스쿼트',cat:'하체',p:['quads','glutemax'],s:['glutemed','adductor','hams']},
+ {id:'legpress',name:'레그프레스',cat:'하체',p:['quads','glutemax'],s:['adductor','hams']},
+ {id:'legext',name:'레그 익스텐션',cat:'하체',p:['quads'],s:[]},
+ {id:'legcurl',name:'레그 컬',cat:'하체',p:['hams'],s:['gastroc']},
+ {id:'hipthrust',name:'힙 쓰러스트',cat:'하체',p:['glutemax'],s:['hams','glutemed']},
+ {id:'abduction',name:'힙 어브덕션',cat:'하체',p:['glutemed'],s:['tfl','glutemax']},
+ {id:'calfraise',name:'카프 레이즈',cat:'하체',p:['gastroc','soleus'],s:[]},
+ {id:'bench',name:'벤치프레스',cat:'가슴',p:['pec'],s:['adelt','triceps']},
+ {id:'incline',name:'인클라인 프레스',cat:'가슴',p:['pec','adelt'],s:['triceps']},
+ {id:'pushup',name:'푸시업',cat:'가슴',p:['pec','triceps'],s:['adelt','serratus','rectus']},
+ {id:'fly',name:'체스트 플라이',cat:'가슴',p:['pec'],s:['adelt']},
+ {id:'dips',name:'딥스',cat:'가슴',p:['pec','triceps'],s:['adelt']},
+ {id:'latpull',name:'랫풀다운',cat:'등',p:['lats'],s:['biceps','midtrap','rhomboid','forearmF']},
+ {id:'pullup',name:'풀업',cat:'등',p:['lats'],s:['biceps','midtrap','rhomboid','forearmF','rectus']},
+ {id:'row',name:'시티드 로우',cat:'등',p:['lats','rhomboid','midtrap'],s:['biceps','pdelt']},
+ {id:'bentrow',name:'바벨 로우',cat:'등',p:['lats','rhomboid','midtrap'],s:['erector','biceps','pdelt','hams']},
+ {id:'backext',name:'백 익스텐션',cat:'등',p:['erector','glutemax'],s:['hams']},
+ {id:'shrug',name:'슈러그',cat:'등',p:['uptrap'],s:['levator']},
+ {id:'ohp',name:'오버헤드 프레스',cat:'어깨',p:['adelt','mdelt','triceps'],s:['uptrap','serratus']},
+ {id:'latraise',name:'사이드 레터럴 레이즈',cat:'어깨',p:['mdelt'],s:['uptrap']},
+ {id:'reardelt',name:'리어 델트 플라이',cat:'어깨',p:['pdelt'],s:['rhomboid','midtrap']},
+ {id:'facepull',name:'페이스 풀',cat:'어깨',p:['pdelt','infra','midtrap'],s:['rhomboid']},
+ {id:'curl',name:'바이셉 컬',cat:'팔',p:['biceps'],s:['forearmF']},
+ {id:'hammer',name:'해머 컬',cat:'팔',p:['biceps','forearmE'],s:['forearmF']},
+ {id:'pushdown',name:'트라이셉스 푸시다운',cat:'팔',p:['triceps'],s:[]},
+ {id:'plank',name:'플랭크',cat:'코어',p:['rectus','oblique'],s:['serratus','glutemax']},
+ {id:'sideplank',name:'사이드 플랭크',cat:'코어',p:['oblique','ql'],s:['glutemed']},
+ {id:'crunch',name:'크런치',cat:'코어',p:['rectus'],s:['oblique']},
+ {id:'deadbug',name:'데드버그',cat:'코어',p:['rectus','oblique'],s:['iliopsoas']},
+ {id:'legraise',name:'레그 레이즈',cat:'코어',p:['iliopsoas','rectus'],s:[]},
+ {id:'copenhagen',name:'코펜하겐 플랭크',cat:'코어',p:['adductor','oblique'],s:['ql']},
+ {id:'pallof',name:'팔로프 프레스',cat:'코어',p:['oblique'],s:['rectus']},
+ {id:'farmer',name:'파머스 워크',cat:'코어',p:['forearmF','uptrap'],s:['oblique','ql']},
+ {id:'birddog',name:'버드독',cat:'교정운동',p:['erector','glutemax'],s:['glutemed','pdelt']},
+ {id:'glutebridge',name:'글루트 브릿지',cat:'교정운동',p:['glutemax'],s:['hams','erector']},
+ {id:'clamshell',name:'클램쉘',cat:'교정운동',p:['glutemed'],s:['tfl']},
+ {id:'ytw',name:'엎드려 Y·T·W 레이즈',cat:'교정운동',p:['midtrap','rhomboid'],s:['pdelt','infra']},
+ {id:'serpunch',name:'전거근 펀치',cat:'교정운동',p:['serratus'],s:[]},
+ {id:'extrot',name:'밴드 외회전',cat:'교정운동',p:['infra'],s:['pdelt']},
+ {id:'chintuck',name:'친 턱(턱 당기기)',cat:'교정운동',p:['dnf'],s:['suboccip'],note:'턱을 당기며 심부 목굴곡근을 강화하고 후두하근을 늘입니다.'},
+ {id:'breath',name:'90/90 호흡',cat:'교정운동',p:['diaphragm','tva'],s:['oblique']},
+ {id:'tibraise',name:'티비얼리스 레이즈',cat:'교정운동',p:['tibialis'],s:[]}
+];
+const EXBYID=Object.fromEntries(EXERCISES.map(e=>[e.id,e]));
+(function(){const add=(id,k,ms)=>{const e=EXBYID[id];ms.forEach(m=>{if(!e.p.includes(m)&&!e.s.includes(m))e[k].push(m)})};
+ ['squat','lunge','bss','legpress'].forEach(x=>add(x,'s',['rectfem']));add('legext','p',['rectfem']);add('legraise','p',['rectfem']);
+ add('deadbug','p',['tva']);add('plank','p',['tva']);add('pallof','s',['tva']);add('birddog','p',['multifidus']);add('backext','s',['multifidus']);
+ ['latpull','pullup','row','bentrow'].forEach(x=>add(x,'s',['teresmaj']));add('pullup','s',['brachialis']);
+ add('curl','s',['brachialis','brachiorad']);EXBYID.hammer.p=['brachiorad','brachialis'];EXBYID.hammer.s=['biceps','forearmE'];
+ add('ohp','s',['supra']);add('latraise','s',['supra']);add('ytw','s',['supra']);
+ add('clamshell','s',['deeprot','glutemin']);add('abduction','s',['glutemin']);add('calfraise','s',['fibularis','tibpost']);add('tibraise','s',[]);
+})();
+
+/* ================= 통증·자세 패턴 ================= */
+const AREAS=['목','어깨','등','허리','골반','무릎','발목','팔꿈치'];
+const PATTERNS=[
+ {id:'ucs',name:'상부교차증후군 (거북목·라운드숄더)',areas:['목','어깨','등'],sign:'옆에서 봤을 때 귀가 어깨보다 앞에 있고 어깨가 앞으로 말려 있음. 목 뒤·어깨 결림, 두통',short:['uptrap','levator','pec','pecminor','scm'],long:['midtrap','rhomboid','serratus'],stretch:'상부 승모근·견갑거근·흉근 스트레칭',strengthen:['chintuck','ytw','serpunch','facepull'],note:'심부 목굴곡근도 약해져 있는 경우가 많습니다(모델 미표시).'},
+ {id:'kyphosis',name:'흉추 후만 (굽은 등)',areas:['등','어깨'],sign:'등 윗부분이 둥글게 굽어 있음, 팔을 머리 위로 올리기 어려움',short:['pec','pecminor','rectus','lats'],long:['erector','midtrap','rhomboid'],stretch:'흉근·광배근 스트레칭, 폼롤러 흉추 신전',strengthen:['ytw','row','facepull','backext']},
+ {id:'impinge',name:'어깨 충돌 증후군 (팔 올릴 때 통증)',areas:['어깨'],sign:'팔을 옆·앞으로 60~120° 들 때 어깨 앞·옆 통증, 어깨뼈가 덜 올라감',short:['pecminor','adelt','lats','uptrap'],long:['midtrap','serratus','infra'],stretch:'소흉근·광배근 스트레칭',strengthen:['serpunch','extrot','ytw','facepull'],note:'밤에 아파서 깨거나 힘이 빠지는 느낌이 있으면 운동 전에 진료를 권하세요.'},
+ {id:'lcs',name:'하부교차증후군 (골반 전방경사)',areas:['허리','골반'],sign:'허리가 과하게 들어가고 엉덩이가 뒤로 빠짐. 오래 서 있으면 허리 아래 뻐근함',short:['iliopsoas','erector','tfl','quads'],long:['rectus','glutemax','hams'],stretch:'고관절 굴곡근·대퇴직근·허리 스트레칭',strengthen:['deadbug','glutebridge','hipthrust','plank'],note:'햄스트링은 늘어나 있어도 "당긴다"고 느끼는 경우가 많아요. 무작정 스트레칭보다 강화가 우선입니다.'},
+ {id:'ppt',name:'골반 후방경사 (일자허리)',areas:['허리','골반'],sign:'허리 곡선이 없어 평평하고 엉덩이가 납작해 보임. 앉을 때 허리가 말림',short:['hams','rectus','glutemax'],long:['iliopsoas','erector'],stretch:'햄스트링·복부 스트레칭',strengthen:['backext','birddog','legraise']},
+ {id:'lateral',name:'골반 좌우 비대칭 (한쪽 골반이 높음)',areas:['골반','허리'],sign:'한쪽 골반·어깨가 높고, 한쪽 허리만 아픔. 한발 서기 때 골반이 떨어짐',short:['ql','tfl','adductor'],long:['glutemed'],stretch:'높은 쪽 요방형근·TFL 스트레칭',strengthen:['clamshell','sideplank','abduction'],note:'실제로는 한쪽에서만 나타납니다. 모델은 양쪽을 함께 표시해요.'},
+ {id:'pfps',name:'무릎 앞쪽 통증 (슬개대퇴통증)',areas:['무릎'],sign:'계단 내려갈 때, 오래 앉았다 일어날 때 무릎뼈 주변 통증',short:['quads','tfl','gastroc'],long:['glutemed','glutemax'],stretch:'대퇴사두·TFL·종아리 스트레칭',strengthen:['clamshell','glutebridge','abduction','bss']},
+ {id:'valgus',name:'무릎 안쪽 모임 (스쿼트 시 knee-in)',areas:['무릎','골반','발목'],sign:'스쿼트·런지 때 무릎이 안쪽으로 무너짐, 발 아치가 꺼짐',short:['adductor','tfl','gastroc','soleus'],long:['glutemed','glutemax','tibialis'],stretch:'내전근·종아리 스트레칭',strengthen:['clamshell','abduction','tibraise','glutebridge']},
+ {id:'ankle',name:'발목 배측굴곡 제한 (스쿼트 시 뒤꿈치 들림)',areas:['발목','무릎'],sign:'무릎이 발끝보다 앞으로 잘 안 나감, 쪼그려 앉으면 뒤꿈치가 뜸',short:['gastroc','soleus'],long:['tibialis'],stretch:'비복근·가자미근 스트레칭',strengthen:['tibraise']},
+ {id:'elbow',name:'테니스 엘보 (팔꿈치 바깥쪽 통증)',areas:['팔꿈치'],sign:'물건을 잡거나 손목을 젖힐 때 팔꿈치 바깥 통증',short:['forearmE','forearmF'],long:[],stretch:'전완 신전근·굴곡근 스트레칭',strengthen:['hammer'],note:'단축보다는 과사용·긴장 상태에 가깝습니다. 통증이 있으면 그립 운동 강도를 낮추세요.'}
+];
+PATTERNS.push({id:'piri',name:'이상근 증후군 (엉덩이 깊은 통증·다리 저림)',areas:['골반','허리'],sign:'오래 앉으면 엉덩이 깊은 곳이 아프고 다리 뒤쪽이 저림. 다리를 안으로 돌리면 통증',short:['deeprot','glutemin'],long:['glutemax','glutemed'],stretch:'이상근(피겨4)·비둘기 자세 스트레칭',strengthen:['glutebridge','clamshell','hipthrust'],note:'허리 디스크와 증상이 비슷합니다. 허리를 굽힐 때 저림이 심해지면 진료를 먼저 권하세요.'});
+const PBYID=Object.fromEntries(PATTERNS.map(p=>[p.id,p]));
+(function(){const P=PBYID;
+ Object.assign(P.ucs,{short:['uptrap','levator','scm','suboccip','scalene','pec','pecminor'],long:['dnf','midtrap','rhomboid','serratus'],note:''});
+ Object.assign(P.kyphosis,{short:['pec','pecminor','rectus','lats','teresmaj'],long:['erector','multifidus','midtrap','rhomboid']});
+ Object.assign(P.impinge,{short:['pecminor','adelt','lats','uptrap','subscap'],long:['midtrap','serratus','infra','supra']});
+ Object.assign(P.lcs,{short:['iliopsoas','rectfem','tfl','erector'],long:['rectus','tva','glutemax','hams']});
+ Object.assign(P.ppt,{short:['hams','rectus','glutemax'],long:['iliopsoas','rectfem','erector','multifidus']});
+ Object.assign(P.lateral,{short:['ql','tfl','itband','adductor'],long:['glutemed','glutemin']});
+ Object.assign(P.pfps,{short:['rectfem','quads','tfl','itband','gastroc'],long:['glutemed','glutemax']});
+ Object.assign(P.valgus,{short:['adductor','tfl','itband','gastroc','soleus','fibularis'],long:['glutemed','glutemax','deeprot','tibpost','tibialis']});
+ Object.assign(P.ankle,{short:['gastroc','soleus'],long:['tibialis']});
+ Object.assign(P.elbow,{short:['forearmE','brachiorad','forearmF']});
+})();
+
+/* ================= 유틸 ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const nowTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const WD=['일','월','화','수','목','금','토'];
+const fmtDate=s=>{if(!s)return '';const d=new Date(s+'T00:00:00');return `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`};
+const mName=id=>MBYID[id]?.ko||id;
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+
+/* ================= 저장소 (db 우선, 없으면 이 브라우저) ================= */
+const S={mode:'loading',members:{},sessions:{},loaded:{members:false,sessions:false}};
+let DB=null;
+const LKEY='pt-muscle-note-v1';
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LKEY)||'{}');S.members=j.members||{};S.sessions=j.sessions||{}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({members:S.members,sessions:S.sessions}))}catch(e){throw {code:'저장 공간 부족 또는 저장 차단'}}}
+async function initStore(){
+  S.mode='local';S.loaded.members=S.loaded.sessions=true;
+  let ok=true;try{localStorage.setItem(LKEY+'-t','1');localStorage.removeItem(LKEY+'-t')}catch(e){ok=false}
+  loadLocal();
+  if(!ok)showNote('이 브라우저에서는 저장이 막혀 있어요(사생활 보호 모드 등). 일반 모드로 열어 주세요.');
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  renderAll();
+}
+function showNote(t){const n=$('#store-note');n.textContent=t;n.hidden=false}
+function hideNote(){$('#store-note').hidden=true}
+async function saveDoc(col,id,obj){
+  const body={...obj};delete body.id;
+  if(S.mode==='db'){await DB.collection(col).doc(id).set(body)}
+  else{S[col][id]={...body,id};saveLocal();renderAll()}
+}
+async function delDoc(col,id){
+  if(S.mode==='db'){await DB.collection(col).doc(id).delete()}
+  else{delete S[col][id];saveLocal();renderAll()}
+}
+
+/* ================= 파생 데이터 ================= */
+const membersArr=()=>Object.values(S.members).sort((a,b)=>(a.name||'').localeCompare(b.name||'','ko'));
+const sessionsArr=()=>Object.values(S.sessions).sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||'')));
+const sessionsOf=mid=>sessionsArr().filter(s=>s.memberId===mid);
+function stats(m){
+  const ss=sessionsOf(m.id);const total=Number(m.totalSessions)||0;
+  return {ss,used:ss.length,total,remain:total?total-ss.length:null,last:ss[0]?.date||''};
+}
+function musclesOfSession(s){
+  const p=new Set(),sec=new Set();
+  (s.exercises||[]).forEach(x=>{const e=EXBYID[x.exId];if(!e)return;e.p.forEach(m=>p.add(m));e.s.forEach(m=>sec.add(m))});
+  p.forEach(m=>sec.delete(m));return {p:[...p],s:[...sec]};
+}
+function remainPill(st){
+  if(st.remain===null)return '';
+  const cls=st.remain<=0?'bad':st.remain<=3?'warn':'ok';
+  return `<span class="pill ${cls}"><span class="num">${st.remain}</span>회 남음</span>`;
+}
+const condTxt=['','매우 나쁨','나쁨','보통','좋음','매우 좋음'];
+
+/* ================= 화면 전환 ================= */
+let VIEW='home';
+const VIEWS=['home','members','log','anatomy'];
+function setView(v){
+  if(!VIEWS.includes(v))v='home';VIEW=v;
+  VIEWS.forEach(x=>{$('#view-'+x).hidden=x!==v;$('#tab-'+x).setAttribute('aria-current',String(x===v))});
+  if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
+  if(v==='anatomy'){initAnat();renderAnatPanel();applyHighlights()}
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>setView(location.hash.slice(1)));
+
+function renderAll(){renderHome();renderMembers();renderLog();if(VIEW==='anatomy')renderAnatPanel();applyHighlights()}
+
+/* ---------- 홈 ---------- */
+function renderHome(){
+  const el=$('#view-home');
+  if(S.mode==='loading'||!S.loaded.members){el.innerHTML='<div class="empty">불러오는 중…</div>';return}
+  const ms=membersArr(),ss=sessionsArr(),t=today(),ym=t.slice(0,7);
+  const month=ss.filter(s=>(s.date||'').startsWith(ym)).length;
+  const todayN=ss.filter(s=>s.date===t).length;
+  const low=ms.map(m=>({m,st:stats(m)})).filter(x=>x.st.remain!==null&&x.st.remain<=3);
+  el.innerHTML=`<div class="stack">
+    <div class="row"><div><div class="eyebrow">${esc(fmtDate(t))}</div><h1>오늘도 좋은 수업 되세요</h1></div><div class="spacer"></div>
+      <button class="btn primary" data-act="newSession">+ 수업일지 작성</button></div>
+    <div class="stats">
+      <div class="stat"><b>${ms.length}</b><span>등록 회원</span></div>
+      <div class="stat"><b>${month}</b><span>이번 달 수업</span></div>
+      <div class="stat"><b>${todayN}</b><span>오늘 수업</span></div>
+    </div>
+    ${ms.length===0?`<div class="panel empty"><h2>첫 회원을 등록해 보세요</h2><p>회원을 등록하면 수업일지와 잔여 횟수, 통증 패턴을 한곳에서 관리할 수 있어요.</p><div class="row" style="justify-content:center"><button class="btn primary" data-act="addMember">회원 등록</button><button class="btn" data-act="loadSample">예시 회원으로 둘러보기</button></div></div>`:''}
+    <div class="grid2">
+      <div class="panel"><div class="row"><h2>재등록 상담 필요</h2><span class="muted small">잔여 3회 이하</span></div>
+        <div class="list" style="margin-top:6px">${low.length?low.map(x=>memberItem(x.m,x.st)).join(''):'<div class="empty small">해당 회원이 없어요</div>'}</div></div>
+      <div class="panel"><div class="row"><h2>최근 수업일지</h2><div class="spacer"></div><button class="btn ghost sm" data-act="tab" data-v="log">전체 보기</button></div>
+        <div class="list" style="margin-top:6px">${ss.slice(0,6).map(sessionItem).join('')||'<div class="empty small">아직 작성한 일지가 없어요</div>'}</div></div>
+    </div>
+    <div class="panel stack" style="gap:8px"><div class="row"><h2>데이터 백업</h2></div>
+      <p class="small muted" style="margin:0">회원 정보와 일지는 <b>이 휴대폰(브라우저)에만</b> 저장되고 서버로 보내지지 않아요. 휴대폰을 바꾸거나 브라우저 데이터를 지우기 전에 백업 파일을 저장해 두세요.${S.lastBackup?' 마지막 백업: '+esc(S.lastBackup):''}</p>
+      <div class="row"><button class="btn sm" data-act="exportData">백업 파일 저장</button><label class="btn sm" for="import-file">백업 불러오기</label><input type="file" id="import-file" accept=".json,application/json" hidden></div>
+    </div>
+    <p class="small muted" style="margin:0">3D 모델: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a> (CC BY-SA 4.0) · 통증·자세 정보는 일반적인 경향이며 진단이 아닙니다.</p>
+    </div>`;
+  const fi=$('#import-file');if(fi)fi.onchange=importData;
+}
+function memberItem(m,st){
+  st=st||stats(m);
+  const pats=(m.painPatterns||[]).map(p=>PBYID[p]).filter(Boolean);
+  return `<button class="item" data-act="openMember" data-v="${esc(m.id)}">
+    <div class="avatar">${esc((m.name||'?').replace(/^\(예시\)\s*/,'').slice(0,1))}</div>
+    <div class="main"><div class="t">${esc(m.name)}</div>
+      <div class="s">${esc(m.goal||'목표 미입력')}${pats.length?' · '+esc(pats.map(p=>p.name.split(' (')[0]).join(', ')):''}</div></div>
+    <div style="text-align:right">${remainPill(st)}<div class="small muted">${st.last?'최근 '+esc(st.last.slice(5).replace('-','/')):'수업 없음'}</div></div>
+  </button>`;
+}
+function sessionItem(s){
+  const m=S.members[s.memberId];
+  const ex=(s.exercises||[]).map(x=>x.name).join(', ');
+  return `<button class="item" data-act="openSession" data-v="${esc(s.id)}">
+    <div class="main"><div class="t">${esc(m?m.name:'삭제된 회원')} <span class="muted small" style="font-weight:400">${esc(fmtDate(s.date))} ${esc(s.time||'')}</span></div>
+    <div class="s">${esc(ex||'운동 기록 없음')}</div></div>
+    <div style="text-align:right">${s.pain!=null&&s.pain!==''?`<span class="pill ${Number(s.pain)>=6?'bad':Number(s.pain)>=3?'warn':''}">통증 <span class="num">${esc(s.pain)}</span></span>`:''}<div class="small muted">${esc(condTxt[s.condition]||'')}</div></div>
+  </button>`;
+}
+
+/* ---------- 회원 ---------- */
+let MQ='';
+function renderMembers(){
+  const el=$('#view-members');
+  const focused=document.activeElement&&document.activeElement.id==='m-search';
+  const ms=membersArr().filter(m=>!MQ||(m.name||'').includes(MQ)||(m.phone||'').includes(MQ)||(m.goal||'').includes(MQ));
+  el.innerHTML=`<div class="stack">
+    <div class="row"><h1>회원</h1><span class="muted num">${Object.keys(S.members).length}명</span><div class="spacer"></div><button class="btn primary" data-act="addMember">+ 회원 등록</button></div>
+    <input type="search" id="m-search" placeholder="이름, 연락처, 목표로 찾기" value="${esc(MQ)}">
+    <div class="panel"><div class="list">${ms.map(m=>memberItem(m)).join('')||`<div class="empty">${MQ?'검색 결과가 없어요':'등록된 회원이 없어요. 오른쪽 위 “회원 등록”으로 시작하세요.'}</div>`}</div></div>
+  </div>`;
+  const inp=$('#m-search');inp.oninput=()=>{MQ=inp.value.trim();renderMembers()};
+  if(focused){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}
+}
+
+/* ---------- 수업일지 ---------- */
+let LF='';
+function renderLog(){
+  const el=$('#view-log');
+  const ss=sessionsArr().filter(s=>!LF||s.memberId===LF);
+  el.innerHTML=`<div class="stack">
+    <div class="row"><h1>수업일지</h1><div class="spacer"></div><button class="btn primary" data-act="newSession" data-v="${esc(LF)}">+ 일지 작성</button></div>
+    <label class="f" style="max-width:320px">회원별 보기<select id="log-filter"><option value="">전체 회원</option>${membersArr().map(m=>`<option value="${esc(m.id)}" ${m.id===LF?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <div class="panel"><div class="list">${ss.map(sessionItem).join('')||'<div class="empty">작성된 일지가 없어요</div>'}</div></div>
+  </div>`;
+  $('#log-filter').onchange=e=>{LF=e.target.value;renderLog()};
+}
+
+/* ================= 모달 ================= */
+function openModal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false;document.body.style.overflow='hidden';$('#modal').scrollTop=0}
+function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML='';document.body.style.overflow=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
+
+/* ---------- 회원 상세 ---------- */
+function openMember(id){
+  const m=S.members[id];if(!m)return;
+  const st=stats(m);
+  const pats=(m.painPatterns||[]).map(p=>PBYID[p]).filter(Boolean);
+  const pct=st.total?Math.min(100,st.used/st.total*100):0;
+  openModal(`<div class="sheet-h"><div class="avatar">${esc((m.name||'?').replace(/^\(예시\)\s*/,'').slice(0,1))}</div><div><h2>${esc(m.name)}</h2><div class="small muted">${esc([m.gender,m.birth?m.birth.slice(0,4)+'년생':''].filter(Boolean).join(' · '))}</div></div><div class="spacer"></div><button class="btn ghost" data-act="closeModal" aria-label="닫기">닫기</button></div>
+  <div class="stack">
+    <div class="row"><button class="btn primary sm" data-act="newSession" data-v="${esc(id)}">+ 수업일지</button>
+      <button class="btn sm" data-act="anatMember" data-v="${esc(id)}">3D 누적 근육 보기</button>
+      ${pats.length?`<button class="btn sm" data-act="anatPattern" data-v="${esc(pats[0].id)}">3D 통증 패턴 보기</button>`:''}
+      <div class="spacer"></div><button class="btn sm" data-act="editMember" data-v="${esc(id)}">정보 수정</button></div>
+    ${st.total?`<div><div class="row small"><span>PT 진행</span><div class="spacer"></div><span class="num">${st.used} / ${st.total}회</span>${remainPill(st)}</div><div class="bar" style="margin-top:6px"><i style="width:${pct}%"></i></div></div>`:''}
+    <dl class="kv">
+      <dt>연락처</dt><dd>${esc(m.phone||'—')}</dd>
+      <dt>목표</dt><dd>${esc(m.goal||'—')}</dd>
+      <dt>등록일</dt><dd>${esc(m.startDate||'—')}</dd>
+      <dt>통증·자세</dt><dd>${pats.length?`<div class="chips">${pats.map(p=>`<button class="chip" data-act="anatPattern" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`:'—'}</dd>
+      <dt>메모</dt><dd style="white-space:pre-wrap">${esc(m.memo||'—')}</dd>
+    </dl>
+    <div><h3>수업 기록 <span class="muted num">${st.used}</span></h3><div class="list">${st.ss.map(sessionItem).join('')||'<div class="empty small">아직 수업 기록이 없어요</div>'}</div></div>
+    <div class="row" id="del-zone"><button class="btn danger sm" data-act="askDelMember" data-v="${esc(id)}">회원 삭제</button></div>
+  </div>`);
+}
+function memberForm(id){
+  const m=id?S.members[id]:{name:'',phone:'',gender:'',birth:'',goal:'',startDate:today(),totalSessions:20,painPatterns:[],memo:''};
+  const pp=new Set(m.painPatterns||[]);
+  openModal(`<form id="member-form" class="stack">
+    <div class="sheet-h"><h2>${id?'회원 정보 수정':'회원 등록'}</h2><div class="spacer"></div><button type="button" class="btn ghost" data-act="closeModal">닫기</button></div>
+    <div class="fgrid">
+      <label class="f">이름 *<input type="text" id="f-name" required value="${esc(m.name)}"></label>
+      <label class="f">연락처<input type="tel" id="f-phone" value="${esc(m.phone)}" placeholder="010-0000-0000"></label>
+      <label class="f">성별<select id="f-gender"><option value="">선택 안 함</option>${['여','남'].map(g=>`<option ${m.gender===g?'selected':''}>${g}</option>`).join('')}</select></label>
+      <label class="f">생년월일<input type="date" id="f-birth" value="${esc(m.birth)}"></label>
+      <label class="f">등록일<input type="date" id="f-start" value="${esc(m.startDate)}"></label>
+      <label class="f">결제 PT 횟수<input type="number" id="f-total" min="0" value="${esc(m.totalSessions)}"></label>
+    </div>
+    <label class="f">운동 목표<input type="text" id="f-goal" value="${esc(m.goal)}" placeholder="예: 체지방 감량, 허리 통증 완화"></label>
+    <div class="f"><span>통증·자세 패턴 (해당하는 것 선택)</span><div class="chips" id="f-pats">${PATTERNS.map(p=>`<button type="button" class="chip" aria-pressed="${pp.has(p.id)}" data-pat="${p.id}">${esc(p.name)}</button>`).join('')}</div></div>
+    <label class="f">메모 (병력, 주의사항 등)<textarea id="f-memo">${esc(m.memo)}</textarea></label>
+    <div class="row"><div class="spacer"></div><button type="button" class="btn" data-act="closeModal">취소</button><button class="btn primary" type="submit">저장</button></div>
+  </form>`);
+  $('#f-pats').onclick=e=>{const b=e.target.closest('[data-pat]');if(b)b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))};
+  $('#member-form').onsubmit=async e=>{
+    e.preventDefault();
+    const nid=id||uid('m');
+    const obj={name:$('#f-name').value.trim(),phone:$('#f-phone').value.trim(),gender:$('#f-gender').value,birth:$('#f-birth').value,startDate:$('#f-start').value,
+      totalSessions:Number($('#f-total').value)||0,goal:$('#f-goal').value.trim(),memo:$('#f-memo').value,
+      painPatterns:[...document.querySelectorAll('#f-pats [aria-pressed="true"]')].map(b=>b.dataset.pat),
+      createdAt:(id&&m.createdAt)||new Date().toISOString()};
+    if(!obj.name){toast('이름을 입력하세요');return}
+    try{await saveDoc('members',nid,obj);toast('회원 정보를 저장했어요');openMember(nid)}catch(err){toast('저장하지 못했어요: '+(err&&err.code||err))}
+  };
+}
+
+/* ---------- 수업일지 상세/폼 ---------- */
+function openSession(id){
+  const s=S.sessions[id];if(!s)return;const m=S.members[s.memberId];
+  const mu=musclesOfSession(s);
+  openModal(`<div class="sheet-h"><div><div class="eyebrow">${esc(fmtDate(s.date))} ${esc(s.time||'')}</div><h2>${esc(m?m.name:'삭제된 회원')} 수업일지</h2></div><div class="spacer"></div><button class="btn ghost" data-act="closeModal">닫기</button></div>
+  <div class="stack">
+    <div class="row"><button class="btn sm" data-act="anatSession" data-v="${esc(id)}">3D로 자극 근육 보기</button><div class="spacer"></div><button class="btn sm" data-act="editSession" data-v="${esc(id)}">수정</button></div>
+    <div style="overflow-x:auto"><div class="exrow exhead"><span>운동</span><span>세트</span><span>횟수</span><span>무게(kg)</span><span></span></div>
+    ${(s.exercises||[]).map(x=>`<div class="exrow"><span class="n">${esc(x.name)}</span><span class="num">${esc(x.sets)}</span><span class="num">${esc(x.reps)}</span><span class="num">${esc(x.weight)}</span><span></span></div>`).join('')||'<div class="empty small">운동 기록 없음</div>'}</div>
+    <dl class="kv">
+      <dt>컨디션</dt><dd>${esc(condTxt[s.condition]||'—')}</dd>
+      <dt>통증</dt><dd>${s.pain!=null&&s.pain!==''?`<span class="num">${esc(s.pain)}</span> / 10`:'—'}</dd>
+      <dt>주동근</dt><dd>${esc(mu.p.map(mName).join(', ')||'—')}</dd>
+      <dt>보조근</dt><dd>${esc(mu.s.map(mName).join(', ')||'—')}</dd>
+      <dt>수업 메모</dt><dd style="white-space:pre-wrap">${esc(s.memo||'—')}</dd>
+      <dt>다음 수업</dt><dd style="white-space:pre-wrap">${esc(s.nextPlan||'—')}</dd>
+    </dl>
+    <div class="row" id="del-zone"><button class="btn danger sm" data-act="askDelSession" data-v="${esc(id)}">일지 삭제</button></div>
+  </div>`);
+}
+let F=null;
+function sessionForm(id,memberId){
+  const s=id?S.sessions[id]:{memberId:memberId||'',date:today(),time:nowTime(),exercises:[],condition:3,pain:'',memo:'',nextPlan:''};
+  F={rows:(s.exercises||[]).map(x=>({...x}))};
+  const ms=membersArr();
+  if(!ms.length){toast('먼저 회원을 등록하세요');memberForm();return}
+  openModal(`<form id="session-form" class="stack">
+    <div class="sheet-h"><h2>${id?'수업일지 수정':'수업일지 작성'}</h2><div class="spacer"></div><button type="button" class="btn ghost" data-act="closeModal">닫기</button></div>
+    <div class="fgrid">
+      <label class="f">회원 *<select id="s-member" required><option value="">선택</option>${ms.map(m=>`<option value="${esc(m.id)}" ${m.id===s.memberId?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
+      <label class="f">날짜<input type="date" id="s-date" value="${esc(s.date)}"></label>
+      <label class="f">시간<input type="time" id="s-time" value="${esc(s.time)}"></label>
+    </div>
+    <div class="panel" style="padding:12px">
+      <div class="row"><h3>운동</h3><div class="spacer"></div>
+        <select id="s-add" style="max-width:260px"><option value="">+ 운동 추가</option>${EXCATS.map(c=>`<optgroup label="${c}">${EXERCISES.filter(e=>e.cat===c).map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</optgroup>`).join('')}<option value="__custom">직접 입력…</option></select></div>
+      <div id="s-custom" class="row" hidden style="margin-top:8px"><input type="text" id="s-custom-name" placeholder="운동 이름" style="flex:1"><button type="button" class="btn sm" id="s-custom-add">추가</button></div>
+      <div style="overflow-x:auto;margin-top:8px"><div id="s-rows"></div></div>
+      <div class="small muted" id="s-musc" style="margin-top:8px"></div>
+    </div>
+    <div class="f"><span>컨디션</span><div class="segs">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="cond" value="${n}" ${Number(s.condition)===n?'checked':''}>${condTxt[n]}</label>`).join('')}</div></div>
+    <label class="f">통증 정도 (0 없음 ~ 10 극심) <span class="num" id="s-pain-v">${s.pain===''||s.pain==null?'기록 안 함':esc(s.pain)}</span>
+      <input type="range" id="s-pain" min="0" max="10" step="1" value="${s.pain===''||s.pain==null?0:esc(s.pain)}" data-touched="${s.pain===''||s.pain==null?'0':'1'}"></label>
+    <label class="f">수업 메모 (자세 피드백, 특이사항)<textarea id="s-memo">${esc(s.memo)}</textarea></label>
+    <label class="f">다음 수업 계획<textarea id="s-next">${esc(s.nextPlan)}</textarea></label>
+    <div class="row"><div class="spacer"></div><button type="button" class="btn" data-act="closeModal">취소</button><button class="btn primary" type="submit">저장</button></div>
+  </form>`);
+  renderRows();
+  $('#s-add').onchange=e=>{const v=e.target.value;e.target.value='';if(!v)return;
+    if(v==='__custom'){$('#s-custom').hidden=false;$('#s-custom-name').focus();return}
+    F.rows.push({exId:v,name:EXBYID[v].name,sets:3,reps:12,weight:''});renderRows()};
+  $('#s-custom-add').onclick=()=>{const n=$('#s-custom-name').value.trim();if(!n)return;F.rows.push({exId:'',name:n,sets:3,reps:12,weight:''});$('#s-custom-name').value='';$('#s-custom').hidden=true;renderRows()};
+  const pr=$('#s-pain');pr.oninput=()=>{pr.dataset.touched='1';$('#s-pain-v').textContent=pr.value};
+  $('#session-form').onsubmit=async e=>{
+    e.preventDefault();
+    const obj={memberId:$('#s-member').value,date:$('#s-date').value||today(),time:$('#s-time').value,
+      exercises:F.rows.map(r=>({exId:r.exId||'',name:r.name,sets:r.sets===''?'':Number(r.sets),reps:r.reps===''?'':Number(r.reps),weight:r.weight===''?'':Number(r.weight)})),
+      condition:Number((document.querySelector('input[name=cond]:checked')||{}).value)||3,
+      pain:pr.dataset.touched==='1'?Number(pr.value):'',memo:$('#s-memo').value,nextPlan:$('#s-next').value,
+      createdAt:(id&&s.createdAt)||new Date().toISOString()};
+    if(!obj.memberId){toast('회원을 선택하세요');return}
+    const nid=id||uid('s');
+    try{await saveDoc('sessions',nid,obj);toast('수업일지를 저장했어요');openSession(nid)}catch(err){toast('저장하지 못했어요: '+(err&&err.code||err))}
+  };
+}
+function renderRows(){
+  const box=$('#s-rows');if(!box)return;
+  box.innerHTML=F.rows.length?`<div class="exrow exhead"><span>운동</span><span>세트</span><span>횟수</span><span>무게(kg)</span><span></span></div>`+F.rows.map((r,i)=>`<div class="exrow">
+    <span class="n" title="${esc(r.name)}">${esc(r.name)}</span>
+    <input type="number" min="0" id="r${i}-sets" data-i="${i}" data-k="sets" value="${esc(r.sets)}">
+    <input type="number" min="0" id="r${i}-reps" data-i="${i}" data-k="reps" value="${esc(r.reps)}">
+    <input type="number" min="0" step="0.5" id="r${i}-w" data-i="${i}" data-k="weight" value="${esc(r.weight)}">
+    <button type="button" class="btn ghost sm" data-rm="${i}" aria-label="삭제">✕</button></div>`).join(''):'<div class="empty small">위에서 운동을 추가하세요</div>';
+  box.oninput=e=>{const t=e.target;if(t.dataset.i!=null)F.rows[t.dataset.i][t.dataset.k]=t.value};
+  box.onclick=e=>{const b=e.target.closest('[data-rm]');if(b){F.rows.splice(Number(b.dataset.rm),1);renderRows()}};
+  const mu=musclesOfSession({exercises:F.rows});
+  $('#s-musc').innerHTML=mu.p.length?`<b>자극 근육</b> · 주동근: ${esc(mu.p.map(mName).join(', '))}${mu.s.length?' / 보조근: '+esc(mu.s.map(mName).join(', ')):''}`:'';
+}
+
+/* ================= 3D 해부학 ================= */
+const A={mode:'explore',ex:null,pat:null,memberId:'',sessionId:'',sel:null,cat:'하체',area:'전체'};
+const AN={inited:false,meshes:{},list:[],others:[],bones:[],ghost:true,showBones:true,ready:false};
+const COL={base:0xc08478,other:0xb39a92,prim:0xe0402f,sec:0xf09a34,short:0xc2185b,long:0x2f6fd1,heatLo:0xe8c2a8,heatHi:0xd3261c};
+function initAnat(){
+  if(AN.inited)return;
+  const wrap=$('#canvas-wrap');
+  if(!window.THREE||!THREE.OrbitControls){wrap.innerHTML='<div class="empty" style="padding-top:120px">3D 엔진을 불러오지 못했어요. 새로고침해 주세요.</div>';return}
+  AN.inited=true;
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  wrap.appendChild(renderer.domElement);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(32,1,.05,20);
+  const controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true;controls.minDistance=.7;controls.maxDistance=4.5;controls.target.set(0,.95,0);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x3c4a50,.85));
+  const d1=new THREE.DirectionalLight(0xffffff,.85);d1.position.set(1.4,2.6,2.2);scene.add(d1);
+  const d2=new THREE.DirectionalLight(0xffffff,.45);d2.position.set(-1.6,1.4,-2.2);scene.add(d2);
+  AN.renderer=renderer;AN.scene=scene;AN.camera=camera;AN.controls=controls;
+  loadModel(scene).catch(err=>{
+    console.warn('정밀 모델 실패, 단순 모델 사용',err);
+    buildBody(scene);buildMuscles(scene);AN.fallback=true;AN.ready=true;
+    stageMsg('정밀 모델을 불러오지 못해 단순 모델로 보여드려요.',4000);applyHighlights();
+  });
+  // 바닥 그림자 원
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(.45,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.08}));
+  floor.rotation.x=-Math.PI/2;floor.position.y=0;scene.add(floor);
+  setCam('front');
+  const ro=new ResizeObserver(()=>{const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});
+  ro.observe(wrap);
+  // 클릭으로 근육 선택
+  const ray=new THREE.Raycaster(),v2=new THREE.Vector2();let down=null;
+  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if(!down)return;const moved=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(moved>6)return;
+    const r=renderer.domElement.getBoundingClientRect();
+    v2.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(v2,camera);
+    const hits=ray.intersectObjects(AN.list.filter(m=>m.visible),false);
+    const hit=hits.find(h=>h.object.material.opacity>.5)||hits[0];
+    A.sel=hit?hit.object.userData.mid:null;renderAnatPanel();applyHighlights();
+  });
+  const loop=()=>{requestAnimationFrame(loop);if(VIEW!=='anatomy')return;controls.update();renderer.render(scene,camera)};
+  loop();
+}
+function buildBody(scene){
+  const skin=new THREE.MeshStandardMaterial({color:0xd6ccc2,roughness:.9,metalness:0});
+  const blob=(p,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),skin);m.position.set(...p);m.scale.set(...r);scene.add(m)};
+  const limb=(a,b,r)=>{const A1=new THREE.Vector3(...a),B1=new THREE.Vector3(...b);const len=A1.distanceTo(B1);
+    const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,18),skin);m.position.copy(A1).add(B1).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B1.clone().sub(A1).normalize());scene.add(m)};
+  blob([0,1.62,0],[.095,.115,.105]);
+  limb([0,1.44,-.01],[0,1.56,0],.045);
+  blob([0,1.3,0],[.175,.17,.1]);
+  blob([0,1.08,0],[.145,.16,.09]);
+  blob([0,.9,-.005],[.16,.1,.095]);
+  [1,-1].forEach(sx=>{
+    blob([.2*sx,1.4,0],[.05,.05,.05]);
+    limb([.215*sx,1.38,0],[.245*sx,1.12,0],.035);
+    limb([.245*sx,1.12,0],[.27*sx,.88,.02],.028);
+    blob([.275*sx,.81,.025],[.025,.05,.035]);
+    limb([.095*sx,.88,0],[.1*sx,.5,.01],.065);
+    limb([.1*sx,.5,.01],[.1*sx,.09,0],.042);
+    blob([.1*sx,.035,.05],[.04,.03,.1]);
+  });
+}
+function buildMuscles(scene){
+  const geo=new THREE.SphereGeometry(1,36,26);
+  MUSCLES.filter(mu=>mu.pos).forEach(mu=>{
+    const sides=mu.pos[0]>0.001?[1,-1]:[1];
+    AN.meshes[mu.id]=[];
+    sides.forEach(sx=>{
+      const mat=new THREE.MeshStandardMaterial({color:COL.base,roughness:.55,metalness:0,emissive:0x000000});
+      const m=new THREE.Mesh(geo,mat);
+      m.position.set(mu.pos[0]*sx,mu.pos[1],mu.pos[2]);m.scale.set(...mu.r);
+      if(mu.rot)m.rotation.set(mu.rot[0],mu.rot[1]*sx,mu.rot[2]*sx);
+      m.userData.mid=mu.id;scene.add(m);AN.meshes[mu.id].push(m);AN.list.push(m);
+    });
+  });
+}
+let stageT;
+function stageMsg(t,ms){const el=$('#stage-msg');if(!t){el.hidden=true;return}el.textContent=t;el.hidden=false;clearTimeout(stageT);if(ms)stageT=setTimeout(()=>el.hidden=true,ms)}
+function loadModel(scene){
+  return new Promise((resolve,reject)=>{
+    if(!THREE.GLTFLoader||typeof MeshoptDecoder==='undefined')return reject(new Error('loader missing'));
+    const ld=new THREE.GLTFLoader();ld.setMeshoptDecoder(MeshoptDecoder);
+    stageMsg('3D 근육 모델 불러오는 중…');
+    const onLoad=g=>{
+      const root=g.scene;
+      let box=new THREE.Box3().setFromObject(root);const sz=box.getSize(new THREE.Vector3());
+      const k=1.75/sz.y;root.scale.setScalar(k);root.updateMatrixWorld(true);
+      box=new THREE.Box3().setFromObject(root);const c=box.getCenter(new THREE.Vector3());
+      root.position.set(-c.x,-box.min.y,-c.z);
+      const boneMat=new THREE.MeshStandardMaterial({color:0xe8e0cc,roughness:.75});
+      root.traverse(o=>{
+        if(!o.isMesh)return;
+        const nm=o.userData.name||o.name||'';let m;
+        if(/^bone/.test(nm)){o.material=boneMat;AN.bones.push(o);return}
+        o.material=new THREE.MeshStandardMaterial({color:COL.base,roughness:.6,metalness:0});
+        if((m=nm.match(/^m:([^:]+):/))){const id=m[1];(AN.meshes[id]=AN.meshes[id]||[]).push(o);o.userData.mid=id}
+        else if((m=nm.match(/^o:(.+):[lrc]/))){o.userData.mid='o:'+m[1];AN.others.push(o)}
+        else return;
+        AN.list.push(o);
+      });
+      scene.add(root);AN.ready=true;stageMsg('');applyHighlights();resolve();
+    };
+    fetch('anatomy.glb').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()})
+      .then(buf=>ld.parse(buf,'',onLoad,reject)).catch(reject);
+  });
+}
+function setCam(v){
+  if(!AN.inited)return;const c=AN.camera,t=AN.controls.target;
+  if(v==='reset'){t.set(0,.95,0)}
+  const d=v==='reset'?3.7:3.5;
+  const dir={front:[0,.08,1],back:[0,.08,-1],side:[1,.08,0],reset:[.45,.12,1]}[v]||[0,.08,1];
+  const n=new THREE.Vector3(...dir).normalize().multiplyScalar(d);
+  c.position.set(t.x+n.x,t.y+n.y,t.z+n.z);c.lookAt(t);AN.controls.update();
+}
+function highlightMap(){
+  const map={};let legend=[];
+  if(A.mode==='ex'&&A.ex){const e=EXBYID[A.ex];e.s.forEach(m=>map[m]=COL.sec);e.p.forEach(m=>map[m]=COL.prim);legend=[['--prim','주동근'],['--sec','보조근']]}
+  else if(A.mode==='pat'&&A.pat){const p=PBYID[A.pat];p.short.forEach(m=>map[m]=COL.short);p.long.forEach(m=>map[m]=COL.long);legend=[['--short','단축 (짧고 긴장)'],['--long','신장 (늘어나고 약화)']]}
+  else if(A.mode==='member'&&A.memberId){
+    if(A.sessionId&&S.sessions[A.sessionId]){const mu=musclesOfSession(S.sessions[A.sessionId]);mu.s.forEach(m=>map[m]=COL.sec);mu.p.forEach(m=>map[m]=COL.prim);legend=[['--prim','주동근'],['--sec','보조근']]}
+    else{const h=heatOf(A.memberId);const mx=Math.max(0,...Object.values(h));
+      if(mx>0){const lo=new THREE.Color(COL.heatLo),hi=new THREE.Color(COL.heatHi);Object.entries(h).forEach(([m,v])=>{map[m]=lo.clone().lerp(hi,v/mx).getHex()})}
+      legend=[['heat','많이 쓴 근육일수록 진한 빨강']]}
+  }
+  return {map,legend};
+}
+function heatOf(mid){
+  const h={};sessionsOf(mid).slice(0,10).forEach(s=>{const mu=musclesOfSession(s);mu.p.forEach(m=>h[m]=(h[m]||0)+2);mu.s.forEach(m=>h[m]=(h[m]||0)+1)});return h;
+}
+function applyHighlights(){
+  const {map,legend}=highlightMap();
+  const lg=$('#legend');
+  lg.innerHTML=(legend.length?legend:[]).map(([c,t])=>`<span><i class="dot" style="background:${c==='heat'?'linear-gradient(90deg,#e8c2a8,#d3261c)':'var('+c+')'}"></i>${esc(t)}</span>`).join('')+'<span>드래그: 회전 · 두 손가락: 이동 · 근육 탭: 정보</span>';
+  if(!AN.inited||!AN.ready)return;
+  const focus=Object.keys(map).length>0||!!A.sel;
+  const fade=focus&&AN.ghost;
+  const paint=(m,id)=>{
+    const mat=m.material;const c=map[id];const isSel=A.sel===id;
+    mat.color.setHex(c!=null?c:isSel?0x1d8a84:(AN.others.includes(m)?COL.other:COL.base));
+    mat.emissive.setHex(isSel?0x2a2a2a:0x000000);
+    const ghost=fade&&c==null&&!isSel;
+    if(mat.transparent!==ghost){mat.transparent=ghost;mat.depthWrite=!ghost;mat.needsUpdate=true}
+    mat.opacity=ghost?.14:1;m.renderOrder=ghost?2:0;
+  };
+  Object.entries(AN.meshes).forEach(([id,ms])=>ms.forEach(m=>paint(m,id)));
+  AN.others.forEach(m=>paint(m,m.userData.mid));
+  AN.bones.forEach(b=>b.visible=AN.showBones);
+}
+function mChip(id,color){return `<button class="chip" data-act="selMuscle" data-v="${id}" aria-pressed="${A.sel===id}"><i class="dot" style="background:var(${color})"></i>${esc(mName(id))}</button>`}
+function renderAnatPanel(){
+  const el=$('#anat-panel');
+  const modes=[['explore','근육 탐색'],['ex','운동별'],['pat','통증·자세'],['member','회원 기록']];
+  let body='';
+  if(A.mode==='explore'){
+    const regions=[...new Set(MUSCLES.map(m=>m.region))];
+    body=`<div class="panel stack"><p class="small muted" style="margin:0">모델에서 근육을 누르거나 아래 목록에서 고르세요.</p>${regions.map(r=>`<div><div class="eyebrow">${esc(r)}</div><div class="mlist" style="margin-top:4px">${MUSCLES.filter(m=>m.region===r).map(m=>mChip(m.id,'--muted')).join('')}</div></div>`).join('')}</div>`;
+  }else if(A.mode==='ex'){
+    const e=A.ex&&EXBYID[A.ex];
+    body=`<div class="panel stack"><div class="chips">${EXCATS.map(c=>`<button class="chip" data-act="exCat" data-v="${c}" aria-pressed="${A.cat===c}">${c}</button>`).join('')}</div>
+      <div class="exgrid">${EXERCISES.filter(x=>x.cat===A.cat).map(x=>`<button class="exbtn" data-act="pickEx" data-v="${x.id}" aria-pressed="${A.ex===x.id}">${esc(x.name)}</button>`).join('')}</div></div>
+      ${e?`<div class="panel stack"><h2>${esc(e.name)}</h2>
+        <div><div class="eyebrow">주동근</div><div class="mlist" style="margin-top:4px">${e.p.map(m=>mChip(m,'--prim')).join('')||'<span class="small muted">—</span>'}</div></div>
+        <div><div class="eyebrow">보조근</div><div class="mlist" style="margin-top:4px">${e.s.map(m=>mChip(m,'--sec')).join('')||'<span class="small muted">—</span>'}</div></div>
+        ${e.note?`<div class="note">${esc(e.note)}</div>`:''}</div>`:''}`;
+  }else if(A.mode==='pat'){
+    const p=A.pat&&PBYID[A.pat];
+    const list=PATTERNS.filter(x=>A.area==='전체'||x.areas.includes(A.area));
+    body=`<div class="panel stack"><div class="eyebrow">어디가 불편한가요?</div><div class="chips">${['전체',...AREAS].map(a=>`<button class="chip" data-act="area" data-v="${a}" aria-pressed="${A.area===a}">${a}</button>`).join('')}</div>
+      <div class="stack" style="gap:6px">${list.map(x=>`<button class="exbtn" data-act="pickPat" data-v="${x.id}" aria-pressed="${A.pat===x.id}"><span>${esc(x.name)}</span><span class="small muted">${esc(x.areas.join('·'))}</span></button>`).join('')}</div></div>
+      ${p?`<div class="panel stack"><h2>${esc(p.name)}</h2>
+        <div class="note"><b>관찰 포인트</b> · ${esc(p.sign)}</div>
+        <div><div class="eyebrow">단축된 근육 (짧아지고 긴장)</div><div class="mlist" style="margin-top:4px">${p.short.map(m=>mChip(m,'--short')).join('')}</div></div>
+        <div><div class="eyebrow">신장된 근육 (늘어나고 약해짐)</div><div class="mlist" style="margin-top:4px">${p.long.map(m=>mChip(m,'--long')).join('')||'<span class="small muted">—</span>'}</div></div>
+        <dl class="kv"><dt>이완·스트레칭</dt><dd>${esc(p.stretch)}</dd>
+        <dt>강화 운동</dt><dd><div class="chips">${p.strengthen.map(x=>`<button class="chip" data-act="gotoEx" data-v="${x}">${esc(EXBYID[x].name)}</button>`).join('')}</div></dd></dl>
+        ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
+        <p class="small muted" style="margin:0">일반적인 경향이며 진단이 아닙니다. 실제 평가(자세·가동범위·근력 검사)로 확인하세요.</p></div>`:''}`;
+  }else{
+    const ms=membersArr();
+    const ss=A.memberId?sessionsOf(A.memberId):[];
+    const m=S.members[A.memberId];
+    body=`<div class="panel stack">
+      <label class="f">회원<select id="a-member"><option value="">회원 선택</option>${ms.map(x=>`<option value="${esc(x.id)}" ${x.id===A.memberId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+      ${A.memberId?`<label class="f">보기<select id="a-session"><option value="">최근 10회 누적 (히트맵)</option>${ss.map(s=>`<option value="${esc(s.id)}" ${s.id===A.sessionId?'selected':''}>${esc(fmtDate(s.date))} · ${esc((s.exercises||[]).map(x=>x.name).join(', ').slice(0,30))}</option>`).join('')}</select></label>`:''}
+      ${m&&!A.sessionId?memberHeatSummary(A.memberId):''}
+      ${m&&(m.painPatterns||[]).length?`<div><div class="eyebrow">이 회원의 통증·자세 패턴</div><div class="chips" style="margin-top:4px">${m.painPatterns.filter(p=>PBYID[p]).map(p=>`<button class="chip" data-act="anatPattern" data-v="${p}">${esc(PBYID[p].name)}</button>`).join('')}</div></div>`:''}
+      ${!ms.length?'<div class="empty small">등록된 회원이 없어요</div>':''}
+    </div>`;
+  }
+  const other=A.sel&&A.sel.startsWith('o:')?A.sel.slice(2):null;
+  const sel=A.sel&&MBYID[A.sel];
+  const selCard=sel?`<div class="panel"><div class="mcard stack" style="gap:8px">
+    <div class="row"><div><h2>${esc(sel.ko)}</h2><div class="small muted">${esc(sel.en)} · ${esc(sel.region)}</div></div><div class="spacer"></div><button class="btn ghost sm" data-act="selMuscle" data-v="">닫기</button></div>
+    <dl class="kv"><dt>기능</dt><dd>${esc(sel.fn)}</dd><dt>스트레칭</dt><dd>${esc(sel.st)}</dd>
+    <dt>주로 쓰는 운동</dt><dd><div class="chips">${EXERCISES.filter(e=>e.p.includes(sel.id)).map(e=>`<button class="chip" data-act="gotoEx" data-v="${e.id}">${esc(e.name)}</button>`).join('')||'—'}</div></dd>
+    <dt>관련 패턴</dt><dd>${PATTERNS.filter(p=>p.short.includes(sel.id)||p.long.includes(sel.id)).map(p=>`<button class="chip" data-act="pickPatGo" data-v="${p.id}" style="margin:0 4px 4px 0"><i class="dot" style="background:var(${p.short.includes(sel.id)?'--short':'--long'})"></i>${esc(p.name.split(' (')[0])}</button>`).join('')||'—'}</dd></dl>
+  </div></div>`:'';
+  const otherCard=other?`<div class="panel"><div class="mcard stack" style="gap:6px"><div class="row"><div><h2>${esc(other)}</h2><div class="small muted">앱의 운동·통증 분류에 들어가지 않은 근육이에요</div></div><div class="spacer"></div><button class="btn ghost sm" data-act="selMuscle" data-v="">닫기</button></div></div></div>`:'';
+  const credit=`<p class="small muted" style="margin:0">3D 모델: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a> (CC BY-SA 4.0), BodyParts3D © DBCLS (CC BY-SA 2.1 JP) 기반. 앱에 맞게 근육을 묶고 용량을 줄여 변환했으며, 변환한 모델도 같은 라이선스를 따릅니다.</p>`;
+  el.innerHTML=`<div class="chips" role="tablist">${modes.map(([k,t])=>`<button class="chip" data-act="anatMode" data-v="${k}" aria-pressed="${A.mode===k}">${t}</button>`).join('')}</div>${selCard}${otherCard}${body}${credit}`;
+  const am=$('#a-member');if(am)am.onchange=e=>{A.memberId=e.target.value;A.sessionId='';renderAnatPanel();applyHighlights()};
+  const as=$('#a-session');if(as)as.onchange=e=>{A.sessionId=e.target.value;renderAnatPanel();applyHighlights()};
+}
+function memberHeatSummary(mid){
+  const h=heatOf(mid);const top=Object.entries(h).sort((a,b)=>b[1]-a[1]);
+  if(!top.length)return '<div class="empty small">수업 기록이 쌓이면 자주 쓴 근육이 표시돼요</div>';
+  const used=new Set(top.map(x=>x[0]));
+  const unused=MUSCLES.filter(m=>!used.has(m.id)).map(m=>m.id);
+  return `<div><div class="eyebrow">많이 사용한 근육 (최근 10회)</div><div class="mlist" style="margin-top:4px">${top.slice(0,8).map(([m])=>mChip(m,'--prim')).join('')}</div></div>
+  <div><div class="eyebrow">한 번도 자극하지 않은 근육</div><div class="mlist" style="margin-top:4px">${unused.slice(0,12).map(m=>mChip(m,'--muted')).join('')||'<span class="small muted">골고루 운동했어요</span>'}</div></div>`;
+}
+
+/* ================= 이벤트 ================= */
+function goAnat(patch){Object.assign(A,patch);closeModal();if(VIEW!=='anatomy')setView('anatomy');else{renderAnatPanel();applyHighlights()}}
+function exportData(){
+  const data={app:'pt-muscle-note',version:1,exportedAt:new Date().toISOString(),members:S.members,sessions:S.sessions};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='PT근육노트-백업-'+today()+'.json';
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  try{localStorage.setItem(LKEY+'-backup',new Date().toLocaleString('ko-KR'))}catch(e){}
+  S.lastBackup=new Date().toLocaleString('ko-KR');toast('백업 파일을 저장했어요');renderHome();
+}
+function importData(e){
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{
+    const j=JSON.parse(r.result);if(j.app!=='pt-muscle-note'||typeof j.members!=='object')throw 0;
+    const nm=Object.keys(j.members||{}).length,ns=Object.keys(j.sessions||{}).length;
+    Object.assign(S.members,j.members||{});Object.assign(S.sessions,j.sessions||{});saveLocal();renderAll();
+    toast(`회원 ${nm}명, 일지 ${ns}개를 불러왔어요`);
+  }catch(err){toast('PT 근육노트 백업 파일이 아니에요')}};
+  r.readAsText(f);e.target.value='';
+}
+function loadSample(){
+  const M={
+    'm-example-1':{id:'m-example-1',name:'(예시) 김민지',phone:'010-0000-0000',gender:'여',birth:'1992-04-12',startDate:'2026-10-01',totalSessions:20,goal:'거북목·어깨 결림 개선, 체지방 감량',memo:'사무직, 하루 9시간 앉아 있음. 예시 데이터이니 지워도 됩니다.',painPatterns:['ucs','lcs'],createdAt:'2026-10-01T09:00:00Z'},
+    'm-example-2':{id:'m-example-2',name:'(예시) 박준호',phone:'010-0000-0001',gender:'남',birth:'1987-09-03',startDate:'2026-09-15',totalSessions:10,goal:'스쿼트 자세 교정, 하체 근력',memo:'스쿼트 시 무릎이 안으로 모임. 예시 데이터.',painPatterns:['valgus','ankle'],createdAt:'2026-09-15T09:00:00Z'}};
+  const ex=(id,sets,reps,weight)=>({exId:id,name:EXBYID[id].name,sets,reps,weight});
+  const Ss={
+    's-example-1':{id:'s-example-1',memberId:'m-example-1',date:'2026-11-20',time:'19:00',exercises:[ex('chintuck',3,10,''),ex('ytw',3,10,1),ex('row',4,12,25),ex('deadbug',3,10,'')],condition:4,pain:3,memo:'로우 때 어깨 으쓱 올라감 → 견갑 하강 큐잉',nextPlan:'흉근 스트레칭 추가, 글루트 브릿지',createdAt:'2026-11-20T11:00:00Z'},
+    's-example-2':{id:'s-example-2',memberId:'m-example-1',date:'2026-11-25',time:'19:00',exercises:[ex('glutebridge',3,15,''),ex('facepull',3,15,10),ex('latpull',4,12,30)],condition:3,pain:2,memo:'목 결림 지난주보다 줄었다고 함',nextPlan:'플랭크 시간 늘리기',createdAt:'2026-11-25T11:00:00Z'},
+    's-example-3':{id:'s-example-3',memberId:'m-example-2',date:'2026-11-26',time:'07:00',exercises:[ex('clamshell',3,15,''),ex('squat',5,8,80),ex('calfraise',3,15,40)],condition:5,pain:0,memo:'밴드 감고 스쿼트 시 무릎 정렬 양호',nextPlan:'불가리안 스플릿 스쿼트',createdAt:'2026-11-26T00:00:00Z'}};
+  Object.assign(S.members,M);Object.assign(S.sessions,Ss);
+  try{saveLocal()}catch(e){toast('저장하지 못했어요');return}
+  renderAll();toast('예시 회원 2명을 넣었어요. 둘러본 뒤 삭제하세요');
+}
+const ACT={
+  exportData,loadSample,
+  tab:v=>{closeModal();setView(v)},
+  closeModal,
+  addMember:()=>memberForm(),
+  editMember:v=>memberForm(v),
+  openMember,
+  openSession,
+  newSession:v=>sessionForm(null,v||''),
+  editSession:v=>sessionForm(v),
+  askDelMember:v=>{const n=sessionsOf(v).length;$('#del-zone').innerHTML=`<span class="small">회원과 수업일지 ${n}개를 삭제할까요? 되돌릴 수 없어요.</span><button class="btn danger sm" data-act="delMember" data-v="${esc(v)}">삭제</button><button class="btn sm" data-act="openMember" data-v="${esc(v)}">취소</button>`},
+  delMember:async v=>{try{for(const s of sessionsOf(v))await delDoc('sessions',s.id);await delDoc('members',v);closeModal();toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}},
+  askDelSession:v=>{$('#del-zone').innerHTML=`<span class="small">이 일지를 삭제할까요?</span><button class="btn danger sm" data-act="delSession" data-v="${esc(v)}">삭제</button><button class="btn sm" data-act="openSession" data-v="${esc(v)}">취소</button>`},
+  delSession:async v=>{try{await delDoc('sessions',v);closeModal();toast('삭제했어요')}catch(e){toast('삭제하지 못했어요')}},
+  anatMode:v=>{A.mode=v;renderAnatPanel();applyHighlights()},
+  exCat:v=>{A.cat=v;renderAnatPanel()},
+  pickEx:v=>{A.ex=v;renderAnatPanel();applyHighlights()},
+  gotoEx:v=>{A.mode='ex';A.ex=v;A.cat=EXBYID[v].cat;renderAnatPanel();applyHighlights()},
+  area:v=>{A.area=v;renderAnatPanel()},
+  pickPat:v=>{A.pat=v;renderAnatPanel();applyHighlights()},
+  pickPatGo:v=>{A.mode='pat';A.pat=v;A.area='전체';renderAnatPanel();applyHighlights()},
+  selMuscle:v=>{A.sel=v||null;renderAnatPanel();applyHighlights()},
+  cam:v=>setCam(v),
+  ghost:(v,b)=>{AN.ghost=!AN.ghost;b.setAttribute('aria-pressed',String(AN.ghost));applyHighlights()},
+  bones:(v,b)=>{AN.showBones=!AN.showBones;b.setAttribute('aria-pressed',String(AN.showBones));applyHighlights()},
+  anatMember:v=>goAnat({mode:'member',memberId:v,sessionId:''}),
+  anatSession:v=>{const s=S.sessions[v];goAnat({mode:'member',memberId:s?s.memberId:'',sessionId:v})},
+  anatPattern:v=>goAnat({mode:'pat',pat:v,area:'전체'})
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b.dataset.v,b,e)}});
+
+try{S.lastBackup=localStorage.getItem(LKEY+'-backup')||''}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+setView((location.hash||'#home').slice(1));
+renderAll();
+initStore();
+</script>
+</body>
+</html>
